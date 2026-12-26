@@ -1,0 +1,114 @@
+{
+  "house": "breach-house.glb",
+  "note": "hinge = door hinge point in house coordinates (metres); rotate the door model by yaw around Y, then open by adding up to +/-1.6 rad",
+  "doors": [
+    {
+      "id": "L1_L_front",
+      "model": "breach-door.glb",
+      "hinge": [
+        -1.5,
+        0.37,
+        2.5
+      ],
+      "yaw": -1.5708,
+      "width": 0.9,
+      "height": 2.1
+    },
+    {
+      "id": "L1_L_back",
+      "model": "breach-door.glb",
+      "hinge": [
+        -1.5,
+        0.37,
+        -4.6
+      ],
+      "yaw": -1.5708,
+      "width": 0.9,
+      "height": 2.1
+    },
+    {
+      "id": "L1_R_front",
+      "model": "breach-door.glb",
+      "hinge": [
+        1.5,
+        0.37,
+        2.5
+      ],
+      "yaw": -1.5708,
+      "width": 0.9,
+      "height": 2.1
+    },
+    {
+      "id": "L1_R_back",
+      "model": "breach-door.glb",
+      "hinge": [
+        1.5,
+        0.37,
+        -4.6
+      ],
+      "yaw": -1.5708,
+      "width": 0.9,
+      "height": 2.1
+    },
+    {
+      "id": "L2_L_front",
+      "model": "breach-door.glb",
+      "hinge": [
+        -1.5,
+        3.42,
+        2.5
+      ],
+      "yaw": -1.5708,
+      "width": 0.9,
+      "height": 2.1
+    },
+    {
+      "id": "L2_L_back",
+      "model": "breach-door.glb",
+      "hinge": [
+        -1.5,
+        3.42,
+        -4.6
+      ],
+      "yaw": -1.5708,
+      "width": 0.9,
+      "height": 2.1
+    },
+    {
+      "id": "L2_R_front",
+      "model": "breach-door.glb",
+      "hinge": [
+        1.5,
+        3.42,
+        2.5
+      ],
+      "yaw": -1.5708,
+      "width": 0.9,
+      "height": 2.1
+    },
+    {
+      "id": "L2_R_back",
+      "model": "breach-door.glb",
+      "hinge": [
+        1.5,
+        3.42,
+        -4.6
+      ],
+      "yaw": -1.5708,
+      "width": 0.9,
+      "height": 2.1
+    },
+    {
+      "id": "L1_front_entrance",
+      "model": "breach-door-metal.glb",
+      "hinge": [
+        -0.5,
+        0.37,
+        4.88
+      ],
+      "yaw": 0.0,
+      "width": 1.0,
+      "height": 2.1
+    }
+  ]
+}

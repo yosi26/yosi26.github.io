@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d0f0c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>כוח אריה</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="preload" href="assets/fonts/Heebo.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./lib/three.module.min.js", "three/addons/": "./lib/addons/" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="bg"></div>
+
+<!-- ================= HUD ================= -->
+<div id="hud">
+  <div id="scope"><div class="reticle"></div></div>
+  <div id="dmg"></div>
+  <div class="hud-tl"><canvas id="minimap" width="220" height="220"></canvas><div id="timer">0:00</div></div>
+  <div class="hud-tc"><div id="compass"></div><div id="toasts"></div></div>
+  <div class="hud-tr"><div class="obj"><small>יעד</small><div id="objT"></div><div id="objS"></div></div><div id="feed"></div></div>
+  <div id="cross" class="cross dot"><i></i><i></i><i></i><i></i><b></b></div>
+  <div id="hitm" class="hitm"></div>
+  <div id="wp"><div class="pin"></div><span id="wpD"></span></div>
+  <div id="prompt"><span id="promptT"></span><div class="bar"><div id="promptBar"></div></div></div>
+  <div id="subs"></div>
+  <div class="hud-bl"><div id="squad"></div><div class="hp"><img class="hudface" src="assets/hero.jpg" alt=""><span>❤</span><div class="track"><div id="hpFill"></div></div><b id="hpText">100</b></div><div id="stance"></div></div>
+  <div class="hud-br"><div id="wName"></div><div class="ammo"><b id="ammoMag">30</b><span>/</span><span id="ammoRes">180</span></div><div id="gren"></div></div>
+  <div id="nvgTag">ראיית לילה פעילה · V</div>
+  <div id="fps"></div>
+</div>
+
+<!-- ================= TOUCH ================= -->
+<div id="touch">
+  <div class="lookpad"></div>
+  <div class="stick"><div class="knob"></div></div>
+  <div class="tbtns">
+    <button data-btn="fire" data-hold="1" class="big fire">🔥</button>
+    <button data-btn="aim" data-hold="1" class="aim">🎯</button>
+    <button data-btn="reload">R</button>
+    <button data-btn="crouch">⬇</button>
+    <button data-btn="jump">⤒</button>
+    <button data-btn="grenade">💣</button>
+    <button data-btn="use" data-hold="1">✋</button>
+    <button data-btn="swap">⇄</button>
+    <button data-btn="squad">👥</button>
+    <button data-btn="nvg">🌙</button>
+  </div>
+  <button data-btn="pause" class="tpause">II</button>
+  <button data-btn="view" class="tview">👁</button>
+</div>
+
+<!-- ================= LOADING ================= -->
+<div id="loading"><div class="spin"></div><div id="loadingT">טוען...</div></div>
+
+<!-- ================= MENUS ================= -->
+<div id="ui">
+  <section id="s-warn" class="screen on">
+    <div class="warn">
+      <h2>אזהרה</h2>
+      <p>המשחק מכיל סצנות לחימה, ירי ואלימות.</p>
+      <p>הוא עלול לעורר תגובות קשות אצל לוחמים ולוחמות, הלומי קרב, משפחות שכולות ומי שחווה אירוע טראומטי. שחקו בשיקול דעת.</p>
+      <p class="small">אם קשה לך, אפשר לפנות לנט״ל: 1-800-363-363<br>כל הדמויות, המקומות והאירועים במשחק בדיוניים.</p>
+      <button class="btn primary" id="warnOk">הבנתי — המשך</button>
+    </div>
+  </section>
+
+  <section id="s-intro" class="screen">
+    <div class="intro-media"><img id="introImg" src="assets/hero-wide.jpg" alt=""><video id="introVid" muted playsinline preload="none"></video></div>
+    <div class="intro-txt"><div class="l1">יוסי אריה מציג</div><div class="l2">כוח <span>אריה</span></div><div class="l3">מבצעים מיוחדים · עזה · יהודה ושומרון</div></div>
+    <div class="skip">לחץ כדי לדלג ›</div>
+  </section>
+
+  <section id="s-title" class="screen">
+    <div class="hero-photo"><img src="assets/hero-wide.jpg" alt="יוסי אריה"><div class="cap">בכיכובו של<b>יוסי אריה</b><small>סרן · מפקד צוות "אריה"</small></div></div>
+    <div class="title-wrap">
+      <div class="logo"><span class="k">כוח</span><span class="a">אריה</span></div>
+      <div class="tag">מבצעים מיוחדים · עזה · יהודה ושומרון</div>
+      <nav class="mainnav">
+        <button class="btn primary wide" id="bContinue" style="display:none">המשך משחק<small></small></button>
+        <button class="btn primary" data-go="campaign">קמפיין</button>
+        <button class="btn" data-go="missions">בחירת משימה</button>
+        <button class="btn" data-go="net">משחק ברשת</button>
+        <button class="btn" data-go="loadout">נשקייה</button>
+        <button class="btn" data-go="settings">הגדרות</button>
+        <button class="btn" data-go="help">איך משחקים</button>
+        <button class="btn" data-go="about">אודות וזכויות</button>
+        <button class="btn danger" id="quitApp">יציאה מהמשחק</button>
+      </nav>
+      <div class="hero-card"><div class="portrait" id="portrait"></div><div><b>סרן יוסי אריה</b><small>מפקד צוות "אריה"</small></div></div>
+    </div>
+    <div class="ver">גרסה 1.27.1<span id="resInfo"></span></div>
+  </section>
+
+  <section id="s-missions" class="screen">
+    <header><button class="back" data-go="title">→ חזרה</button><h1>בחירת משימה</h1></header>
+    <div class="regions" id="missionList"></div>
+  </section>
+
+  <section id="s-brief" class="screen">
+    <header><button class="back" data-go="missions">→ חזרה</button><h1 id="bTitle"></h1></header>
+    <div class="brief">
+      <div class="bmeta"><div id="bCode" class="code"></div><div id="bPlace"></div><div id="bTime"></div></div>
+      <div class="bhero"><img src="assets/hero.jpg" alt=""><div><b>מפקד הכוח: סרן יוסי אריה</b><small>צוות "אריה" · עם דניאל (מקלען) ואלון (קלע)</small></div></div>
+      <p id="bDesc"></p>
+      <div class="bopts">
+        <label>רמת קושי <select id="bDiff"></select></label>
+        <div id="bLoad" class="bload"></div>
+      </div>
+      <div class="brow">
+        <button class="btn" data-go="loadout" data-from="brief">שינוי ציוד</button>
+        <button class="btn" id="bVoice">🔊 השמע תדריך</button>
+        <button class="btn primary" id="bStart">יציאה למשימה</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="s-loadout" class="screen">
+    <header><button class="back" id="loBack">→ חזרה</button><h1>נשקייה</h1></header>
+    <div class="loadout">
+      <div class="col"><h3>נשק ראשי</h3><div id="loPrimary" class="wlist"></div></div>
+      <div class="col">
+        <h3>כוונת</h3><div id="loOptic" class="chips"></div>
+        <h3>תוספות</h3><div id="loAtt" class="chips"></div>
+        <h3>נשק צד</h3><div id="loSecondary" class="chips"></div>
+        <h3>רימונים (עד 5)</h3><div id="loGren" class="gren"></div>
+        <div id="loStats" class="stats"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="s-settings" class="screen">
+    <header><button class="back" id="setBack">→ חזרה</button><h1>הגדרות</h1></header>
+    <div class="tabs" id="setTabs"></div>
+    <div class="setgrid" id="setBody"></div>
+    <div class="setfoot"><span id="setRes"></span><button class="btn" id="setReset">איפוס להגדרות ברירת מחדל</button></div>
+  </section>
+
+  <section id="s-help" class="screen">
+    <header><button class="back" data-go="title">→ חזרה</button><h1>איך משחקים</h1></header>
+    <div class="help">
+      <div><h3>מחשב</h3><ul>
+        <li><kbd>W A S D</kbd> תנועה · <kbd>Shift</kbd> ריצה · <kbd>Space</kbd> קפיצה</li>
+        <li><kbd>עכבר</kbd> כיוון · <kbd>קליק שמאלי</kbd> ירי · <kbd>קליק ימני</kbd> כוונת</li>
+        <li><kbd>R</kbd> טעינה · <kbd>C</kbd> כריעה · <kbd>Q</kbd> החלפת כתף · <kbd>H</kbd> גוף ראשון / שלישי</li>
+        <li><kbd>1</kbd>/<kbd>2</kbd> או גלגלת — החלפת נשק</li>
+        <li><kbd>G</kbd> זריקת רימון · <kbd>T</kbd> סוג רימון</li>
+        <li><kbd>F</kbd> (החזקה) — פעולה: מטען, פריצה, שחרור, מעצר, טיפול בפצוע, הפעלת רחפן</li>
+        <li>בטיסת רחפן: <kbd>WASD</kbd> תנועה · עכבר כיוון · <kbd>Space</kbd>/<kbd>Ctrl</kbd> גובה · החזק <kbd>F</kbd> לנחיתה</li>
+        <li><kbd>E</kbd> פקודה לצוות: אחריי / להחזיק עמדה</li>
+        <li>ברכב: <kbd>W</kbd>/<kbd>S</kbd> גז ובלם · <kbd>A</kbd>/<kbd>D</kbd> הגה · החזק <kbd>F</kbd> לירידה</li>
+        <li>ברשת: <kbd>B</kbd> מיקרופון · <kbd>Y</kbd> הודעה כתובה</li>
+        <li><kbd>V</kbd> ראיית לילה (במשימות לילה) · <kbd>Esc</kbd> השהיה</li>
+      </ul></div>
+      <div><h3>טלפון</h3><ul>
+        <li>ג׳ויסטיק שמאלי — תנועה (דחיפה עד הסוף קדימה = ריצה)</li>
+        <li>החלקה בצד ימין — כיוון מצלמה</li>
+        <li>🔥 ירי · 🎯 כוונת · ✋ פעולה (החזקה) · 💣 רימון</li>
+        <li>ברכב: ⬆ גז · ⬇ בלם · ג׳ויסטיק הגה · ✋ (החזקה) לירידה</li>
+        <li>ברשת: 🎤 מיקרופון · 💬 הודעה כתובה</li>
+      </ul>
+      <h3>כללי פתיחה באש</h3><ul>
+        <li>האויב: מחבלים חמושים בלבד.</li>
+        <li>פגיעה באזרח או בבן ערובה — המשימה נכשלת.</li>
+        <li>במשימות מעצר — את המבוקש עוצרים חי.</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <section id="s-about" class="screen">
+    <header><button class="back" data-go="title">→ חזרה</button><h1>אודות וזכויות יוצרים</h1></header>
+    <div class="about">
+      <div class="card">
+        <div class="me"><img src="assets/hero.jpg" alt="יוסי אריה"><div><b>יוסי אריה</b><small>AI זיכרונות קסומים</small><small>יוצר תוכן בבינה מלאכותית</small></div></div>
+        <p>"כוח אריה" — משחק פעולה בגוף שלישי, בכיכובו של יוסי אריה.</p>
+        <div class="links">
+          <a class="wa" href="https://wa.me/972508566632" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg><span>וואטסאפ: <bdi dir="ltr">050-856-6632</bdi></span></a>
+          <a class="ml" href="mailto:yaria89@gmail.com" target="_blank" rel="noopener"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5 12 13l8.5-6.5"/></svg><bdi dir="ltr">yaria89@gmail.com</bdi></a>
+          <a class="site" href="https://warm-mochi-db1e48.netlify.app/" target="_blank" rel="noopener"><svg class="ln" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.6 6 3.6 9s-.6 6-3.6 9c-3-3-3.6-6-3.6-9S9 6 12 3z"/></svg><span>לדף העסק <i>↗</i></span></a>
+        </div>
+        <div class="social">
+          <a class="ig" href="https://www.instagram.com/yosiar83/" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077"/></svg></a>
+          <a class="tt" href="https://www.tiktok.com/@yosiaria1983" target="_blank" rel="noopener" aria-label="TikTok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"/></svg></a>
+          <a class="fb" href="https://www.facebook.com/share/1EtLQ41Qxe/" target="_blank" rel="noopener" aria-label="Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z"/></svg></a>
+          <a class="sp" href="https://open.spotify.com/artist/3jmij9HsCu2HBNW8COPImB" target="_blank" rel="noopener" aria-label="Spotify"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg></a>
+          <a class="yt" href="https://youtube.com/channel/UCIylN-OOZlrc-ppMvDK9fyA" target="_blank" rel="noopener" aria-label="YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg></a>
+        </div>
+      </div>
+      <div class="card legal">
+        <h3>© 2026 כל הזכויות שמורות ליוסי אריה</h3>
+        <p>אין להעתיק, להפיץ או למכור את המשחק או חלקים ממנו בלי אישור בכתב מיוסי אריה.</p>
+        <p>מוזיקה: Suno · דיבוב: ElevenLabs · מודלים תלת־ממדיים: Meshy · מנוע גרפי: Three.js (רישיון MIT) · גופנים: Heebo ו־Secular One (רישיון OFL). רכיבים של צד שלישי וסמלי הרשתות החברתיות שייכים לבעליהם.</p>
+        <p>כל הדמויות, המקומות, שמות המבצעים והאירועים במשחק בדיוניים.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="s-net" class="screen">
+    <header><button class="back" data-go="title">→ חזרה</button><h1>משחק ברשת</h1></header>
+    <div class="net" id="netJoin">
+      <div class="card">
+        <label class="f">השם שלך <input id="netName" maxlength="12" autocomplete="off"></label>
+        <button class="btn primary" id="netCreate">פתיחת חדר חדש</button>
+        <div class="or">או הצטרפות לחדר של חבר</div>
+        <div class="row"><input id="netCode" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="קוד החדר"><button class="btn" id="netJoinBtn">הצטרפות</button></div>
+        <p id="netStatus" class="status"></p>
+        <p class="small">אחד פותח חדר ושולח את הקוד לחברים. עד 4 שחקנים, כל אחד מהטלפון או מהמחשב שלו, עם חיבור לאינטרנט. בחדר ובמשחק אפשר לדבר במיקרופון ולכתוב הודעות.</p>
+      </div>
+    </div>
+    <div class="net room" id="netRoom" style="display:none">
+      <div class="card">
+        <div class="code">קוד החדר <b id="netRoomCode"></b></div>
+        <a class="btn" id="netShare" href="#" target="_blank" rel="noopener">שליחת הקוד בוואטסאפ</a>
+        <div id="netPlayers"></div>
+      </div>
+      <div class="card">
+        <div id="netModes" class="chips"></div>
+        <label class="f"><span id="netMapL">משימה</span><select id="netMap"></select></label>
+        <div id="netTeams" class="chips"></div>
+        <button class="btn primary" id="netStart">התחלת המשחק</button>
+        <p id="netInfo" class="status"></p>
+      </div>
+      <div class="card" id="netTalk"><b class="chead">דיבור וצ'אט</b></div>
+    </div>
+  </section>
+
+  <section id="s-bye" class="screen">
+    <div class="panel"><h1>להתראות</h1><p>המשחק נשמר. אפשר לסגור את הדף.</p><button class="btn primary" data-go="title">חזרה למשחק</button></div>
+  </section>
+
+  <section id="s-pause" class="screen dim">
+    <div class="panel"><h1>השהיה</h1>
+      <button class="btn primary" id="pResume">המשך</button>
+      <button class="btn" id="pSettings">הגדרות</button>
+      <button class="btn" id="pRestart">התחלה מחדש</button>
+      <button class="btn" id="pQuit">שמירה ויציאה לתפריט</button>
+      <button class="btn danger" id="pExit">יציאה מהמשחק</button>
+    </div>
+  </section>
+
+  <section id="s-result" class="screen dim">
+    <div class="panel result"><h1 id="rTitle"></h1><p id="rReason"></p><div id="rStars" class="stars"></div><div id="rStats" class="rstats"></div>
+      <div class="brow"><button class="btn primary" id="rCp" style="display:none">המשך מהשלב האחרון</button><button class="btn primary" id="rRoom" style="display:none">חזרה לחדר</button><button class="btn" id="rMenu">תפריט</button><button class="btn" id="rRetry">נסה שוב</button><button class="btn primary" id="rNext">משימה הבאה</button></div>
+    </div>
+  </section>
+</div>
+<script>
+// while the game itself is still loading: the first button already answers, and says so if loading failed
+(function () {
+  var b = document.getElementById('warnOk'), bad = false;
+  function hit(e) { if (window.app) return; e.preventDefault(); if (bad) { location.reload(); return; } window.__early = true; b.textContent = 'טוען...'; }
+  b.addEventListener('touchend', hit); b.addEventListener('click', hit);
+  window.addEventListener('error', function (e) { if (window.app || (e.target !== window && !(e.target && e.target.tagName === 'SCRIPT'))) return; bad = true; b.textContent = 'הטעינה נכשלה — לחץ לניסיון נוסף'; }, true);
+})();
+</script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

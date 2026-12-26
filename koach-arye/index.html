@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>כוח אריה</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="כוח אריה, משחק פעולה בעברית בכיכובו של יוסי אריה. משחקים בדפדפן, במחשב ובאנדרואיד.">
+<meta property="og:title" content="כוח אריה">
+<meta property="og:description" content="משחק פעולה בעברית: 28 משימות, לבד או עם חברים. בדפדפן, במחשב ובאנדרואיד.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://yosi26.github.io/koach-arye/">
+<meta property="og:image" content="https://yosi26.github.io/koach-arye/img/town.jpg">
+<meta name="theme-color" content="#14160f">
+<link rel="icon" href="play/icons/icon-192.png">
+<style>
+@font-face{font-family:Heebo;src:url(play/assets/fonts/Heebo.ttf);font-weight:100 900;font-display:swap}
+@font-face{font-family:"Secular One";src:url(play/assets/fonts/SecularOne.ttf);font-display:swap}
+:root{color-scheme:dark;--bg:#14160f;--ink:#f1ead9;--mut:#bdb59f;--sand:#d8c69c;--olive:#3c4226;--red:#e5483b}
+*{box-sizing:border-box;min-width:0;margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.6 Heebo,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Secular One",Heebo,Arial,sans-serif;font-weight:400;line-height:1.1}
+h2{font-size:clamp(28px,4vw,40px);margin-bottom:20px}
+h3{font-size:23px;margin-bottom:8px}
+img{max-width:100%;display:block}
+a{color:var(--sand)}
+.band{padding:clamp(36px,5vw,72px) max(5vw,18px)}
+.in{max-width:1160px;margin:auto}
+.top{min-height:min(86vh,760px);display:flex;align-items:flex-end;background:linear-gradient(0deg,#14160f 3%,#14160fb8 45%,#14160f20 80%),url(img/town.jpg) center/cover}
+.top .in{width:100%}
+h1{font-size:clamp(68px,13vw,150px);line-height:.9;color:#f8e9c4;text-shadow:0 4px 30px #000a}
+.top p{font-size:clamp(18px,2.2vw,23px);max-width:34em;margin:18px 0 26px}
+.btns{display:flex;flex-wrap:wrap;gap:12px}
+.b{font:600 18px/1.3 Heebo,Arial,sans-serif;min-height:52px;padding:14px 26px;border:0;border-radius:6px;background:var(--sand);color:#1b1a10;text-decoration:none;cursor:pointer;display:inline-block;text-align:center}
+.b.go{background:var(--red);color:#fff;font-size:21px;padding:14px 38px}
+.b:hover{filter:brightness(1.1)}
+.b:disabled{opacity:.75;cursor:progress}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.warn{background:#5c1f18;padding-block:20px}
+.warn p{max-width:62em}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(28px,5vw,72px)}
+.dl{background:var(--olive)}
+.dl ol{padding-inline-start:22px;margin:16px 0 0}
+.dl p{margin-bottom:16px}
+.mid{align-items:center}
+.mid ul{padding-inline-start:20px}.mid li{margin-bottom:8px}
+.st{min-height:1.6em;margin-top:10px}
+progress{width:100%;height:10px;accent-color:var(--sand);margin-top:12px}
+footer{color:var(--mut);font-size:15px}
+footer p+p{margin-top:8px}
+@media(max-width:720px){.two{grid-template-columns:minmax(0,1fr)}.b{width:100%}.top{min-height:82vh}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="in">
+  <h1>כוח אריה</h1>
+  <p>משחק פעולה בעברית בכיכובו של יוסי אריה, מפקד צוות "אריה". 28 משימות בעזה, ביהודה ושומרון ובגבול לבנון.</p>
+  <div class="btns"><a class="b go" href="play/">לשחק עכשיו</a><a class="b" href="#dl">הורדה למחשב ולאנדרואיד</a></div>
+</div></header>
+
+<section class="band warn"><div class="in">
+  <p><b>אזהרת תוכן:</b> המשחק מכיל סצנות לחימה, ירי ואלימות, ועלול לעורר תגובות קשות אצל לוחמים ולוחמות, הלומי קרב, משפחות שכולות ומי שחווה אירוע טראומטי. אם קשה לך, אפשר לפנות לנט״ל: <a href="tel:1800363363" dir="ltr" style="color:#fff">1-800-363-363</a>. כל הדמויות, המקומות והאירועים במשחק בדיוניים.</p>
+</div></section>
+
+<main>
+<section class="band"><div class="in two mid">
+  <img src="img/game.jpg" width="1278" height="718" alt="צילום מתוך המשחק: מבט בגוף ראשון על חלון מואר של בית בשעת ערב">
+  <div>
+    <h2>מה יש במשחק</h2>
+    <ul>
+      <li>חילוץ בני ערובה, מעצר מבוקשים, אבטחת שיירות והגנה על יישובים.</li>
+      <li>כניסה לבתים ולבניינים, עם צוות שמקבל ממך פקודות.</li>
+      <li>דיבוב, תדריכים ותפריטים בעברית.</li>
+      <li>משחק ברשת עד 4 שחקנים: פותחים חדר ושולחים לחברים את הקוד.</li>
+      <li>פגיעה באזרח או בבן ערובה מכשילה את המשימה.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="band dl" id="dl"><div class="in">
+  <h2>הורדה, גרסה 1.27.1</h2>
+  <div class="two">
+    <div>
+      <h3>מחשב Windows</h3>
+      <p>Windows 10 או 11, 64 ביט. 179 מגה.</p>
+      <button class="b" id="win">הורדה למחשב</button>
+      <progress id="bar" max="100" value="0" hidden></progress>
+      <p class="st" id="st" role="status"></p>
+      <ol>
+        <li>לחיצה ימנית על הקובץ שירד, ואז "חלץ הכל".</li>
+        <li>פותחים את התיקייה ומפעילים את KoachArye.exe.</li>
+        <li>אם Windows מציג אזהרה, זה כי המשחק לא חתום דיגיטלית. אפשר ללחוץ More info ואז Run anyway.</li>
+      </ol>
+    </div>
+    <div>
+      <h3>אנדרואיד</h3>
+      <p>קובץ APK להתקנה ישירה. 66 מגה.</p>
+      <a class="b" href="downloads/KoachArye-1.27.1.apk" download>הורדה לאנדרואיד</a>
+      <ol style="margin-top:26px">
+        <li>פותחים את הקובץ שירד.</li>
+        <li>אם הטלפון מבקש, מאשרים התקנה מהדפדפן.</li>
+        <li>משחקים כשהטלפון שוכב לרוחב.</li>
+      </ol>
+      <p style="margin-top:16px">באייפון משחקים ישר <a href="play/">בדפדפן</a>.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band"><div class="in two mid">
+  <div>
+    <h2>יוסי אריה</h2>
+    <p>יוצר תוכן בבינה מלאכותית, והגיבור של המשחק. משחק נוסף שלו: <a href="https://yosi26.github.io/arye-city/">עיר האריה</a>.</p>
+  </div>
+  <img src="img/hero.jpg" width="900" height="730" alt="יוסי אריה" style="border-radius:6px;max-height:420px;object-fit:cover;object-position:50% 25%;width:100%">
+</div></section>
+</main>
+
+<footer class="band" style="padding-top:0"><div class="in">
+  <p>© 2026 כל הזכויות שמורות ליוסי אריה. אין להעתיק, להפיץ או למכור את המשחק או חלקים ממנו בלי אישור בכתב.</p>
+  <p>מוזיקה: Suno. דיבוב: ElevenLabs. מודלים: Meshy. מנוע גרפי: Three.js.</p>
+</div></footer>
+<script>
+{
+// GitHub limits one file to 100 MB, so the Windows zip is stored in two parts and joined here.
+const NAME='KoachArye-Windows-1.27.1.zip',TOTAL=178824706,PARTS=[0,1];
+const b=document.getElementById('win'),bar=document.getElementById('bar'),st=document.getElementById('st');
+b.onclick=async()=>{
+  b.disabled=true;bar.hidden=false;bar.value=0;st.textContent='מוריד… להשאיר את הדף פתוח.';
+  try{
+    const chunks=[];let got=0;
+    for(const n of PARTS){
+      const r=await fetch('downloads/'+NAME+'.part'+n);
+      if(!r.ok)throw new Error(r.status);
+      const rd=r.body.getReader();
+      for(;;){const{done,value}=await rd.read();if(done)break;chunks.push(value);got+=value.length;const p=Math.floor(got/TOTAL*100);if(p!==bar.value){bar.value=p;st.textContent='מוריד… '+p+'%';}}
+    }
+    if(got!==TOTAL)throw new Error('size '+got);
+    const u=URL.createObjectURL(new Blob(chunks,{type:'application/zip'})),a=document.createElement('a');
+    a.href=u;a.download=NAME;document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(u),120000);
+    st.textContent='הקובץ ירד. הוא מחכה בתיקיית ההורדות.';
+  }catch(e){st.textContent='ההורדה נקטעה. אפשר ללחוץ שוב.';bar.hidden=true;}
+  b.disabled=false;
+};
+}
+</script>
+</body>
+</html>
