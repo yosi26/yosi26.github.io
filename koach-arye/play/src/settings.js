@@ -5,7 +5,7 @@ const KEY = 'koach-arye-settings-v1';
 
 export const PRESETS = {
   mobile: { label: 'נייד (קל)', resolution: 'native', renderScale: 0.8, shadows: 1, ao: false, bloom: true, aa: 'fxaa', texQ: 1, drawDistance: 170, particles: 1, npcDensity: 0.7, grain: true, chromatic: false },
-  low:    { label: 'נמוך', resolution: 'native', renderScale: 0.85, shadows: 1, ao: false, bloom: false, aa: 'fxaa', texQ: 1, drawDistance: 200, particles: 1, npcDensity: 0.8, grain: true, chromatic: false },
+  low:    { label: 'נמוך', resolution: 'native', renderScale: 0.8, shadows: 1, ao: false, bloom: false, aa: 'fxaa', texQ: 1, drawDistance: 200, particles: 1, npcDensity: 0.8, grain: true, chromatic: false },
   medium: { label: 'בינוני', resolution: 'native', renderScale: 1, shadows: 2, ao: false, bloom: true, aa: 'smaa', texQ: 2, drawDistance: 280, particles: 2, npcDensity: 1, grain: true, chromatic: false },
   high:   { label: 'גבוה', resolution: '1440', renderScale: 1, shadows: 3, ao: true, bloom: true, aa: 'smaa', texQ: 3, drawDistance: 380, particles: 3, npcDensity: 1, grain: true, chromatic: true },
   ultra:  { label: 'אולטרה 4K', resolution: '2160', renderScale: 1, shadows: 4, ao: true, bloom: true, aa: 'smaa', texQ: 4, drawDistance: 520, particles: 3, npcDensity: 1.2, grain: true, chromatic: true },
@@ -29,6 +29,8 @@ export const settings = { ...DEFAULTS };
 (function load() {
   const st = safeStorage(); if (!st) return;
   try { const raw = st.getItem(KEY); if (raw) Object.assign(settings, JSON.parse(raw)); } catch (e) { /* ignore */ }
+  // whoever plays on one of the ready-made quality levels gets their new values; a personal mix stays as it is
+  const p = PRESETS[settings.preset]; if (p && settings.gfxV !== 2) { const { label, ...v } = p; const keep = settings.npcDensity; Object.assign(settings, v); if (keep) settings.npcDensity = keep; } settings.gfxV = 2;
 })();
 
 export function saveSettings() {

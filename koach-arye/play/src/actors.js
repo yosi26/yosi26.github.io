@@ -8,6 +8,7 @@ import { settings, DIFFICULTY } from './settings.js';
 import { clamp, damp, dampAngle, wrapAngle, RNG, lerp } from './util.js';
 
 import { towerNav } from './tower.js';
+import { places, standFree, clearLine } from './civlife.js';
 const V = THREE.Vector3;
 let uid = 1;
 let rng = new RNG(777);
@@ -158,7 +159,7 @@ export class Player extends Actor {
     this.sprinting = false; this.adsT = 0; this.interact = null; this.interactT = 0; this.nvgOn = false;
     this.stepT = 0; this.stance = 0;
   }
-  makeW(id, lo) { const s = weaponStats(id, lo); const info = buildWeapon(WEAPONS[id].model, { optic: s.optic, suppressor: lo.suppressor, laser: lo.laser, grip: lo.grip }); return { id, s, info, mag: s.mag, reserve: s.reserve, fireT: 0 }; }
+  makeW(id, lo) { const s = weaponStats(id, lo); const info = buildWeapon(WEAPONS[id].model, { optic: s.optic, suppressor: lo.suppressor, laser: lo.laser, grip: lo.grip, near: true }); return { id, s, info, mag: s.mag, reserve: s.reserve, fireT: 0 }; }
   get W() { return this.weapons[this.wIdx]; }
   equip(i, instant = false) { if (i === this.wIdx && !instant) return; this.wIdx = i; this.h.setWeapon(this.W.info); this.wstats = this.W.s; this.winfo = this.W.info; this.reloadT = -1; this.swapT = instant ? 0 : 0.45; if (!instant) this.game.audio.play('bolt', { vol: 0.3, rate: 1.15 }); }
   reload() {
@@ -467,6 +468,9 @@ export class Enemy extends Actor {
 }
 
 // ---------- civilian ----------
+// Everyday life: walks around, visits houses, stops to talk. When there is shooting: runs into the nearest open house
+// (or behind a building when there is none), stays low there, and comes out again once it has been quiet for a while.
+// state is one of idle / flee / hide (sent to the other players as its first letter); act says what is being done in it.
 export class Civilian extends Actor {
   constructor(game, pos, opts = {}) {
     const female = opts.female ?? rng.chance(0.5);
@@ -474,47 +478,124 @@ export class Civilian extends Actor {
     const kind = civReady() ? pickKind(rng, { theme: game.mission?.theme, female: opts.female, kind: opts.kind, role: opts.role }) : null;
     const seed = rng.int(1, 99999);
     super(game, { role: 'civilian', female: kind ? !!CIV_KINDS[kind].female : female, seed, scarfChance: opts.scarfChance ?? 0.45, yaw: rng.range(0, 6.28), makeBody: kind ? (sp) => new GlbBody({ kind, seed, hVar: 1 + (CIV_KINDS[kind].kid ? 0 : rng.range(-0.03, 0.03)) }) : null }, pos, 'civ');
-    this.kind = kind; this.home = pos.clone(); this.state = 'idle'; this.wanderT = rng.range(1, 5); this.fearT = 0; this.goal = null; this.hp = this.maxHp = 60; this.shelter = opts.shelter || null;
+    this.kind = kind; this.home = pos.clone(); this.state = 'idle'; this.wanderT = rng.range(0.2, 2.5); this.fearT = 0; this.goal = null; this.hp = this.maxHp = 60; this.shelter = opts.shelter || null;
     this.idleAnim = rng.chance(0.3); this.flinchT = 0; this.stay = !!opts.stay; this.chatty = rng.chance(0.28) || !!opts.stay;
     this.fleeSpeed = this.h.fleeSpeed || 4.6; this.walkSpeed = this.h.walkSpeed || 1.2;
+    this.dest = null; this.house = null; this.inHouse = false; this.route = null; this.act = 'stand'; this.actT = this.wanderT; this.restless = 0;
     if (this.h.isGlb) { this.radius = this.h.kid ? 0.26 : 0.31; this.height = this.h.H + 0.05; }
   }
+  // ---- fear ----
   scare(from) {
-    if (this.indoor) { if (this.state !== 'hide') this.state = 'hide'; return; }
-    if (!this.alive) return;
-    if (this.state !== 'flee' && this.state !== 'hide') {
-      this.state = 'flee'; this.fleeFrom = from ? from.clone() : this.pos.clone(); this.pickFlee();
-      // startle: a short flinch (random 0.15-0.55 s, longer for the elderly) before running
-      if (this.h.isGlb) { this.flinchT = rng.range(0.15, 0.55) + (this.h.old ? 0.35 : 0); this.flinchStart = true; if (from) this.yaw = Math.atan2(this.pos.x - from.x, this.pos.z - from.z); }
+    if (!this.alive || this.safe) return; const now = this.game.time; const at = from ? from.clone() : null;
+    this.fearT = 13 + Math.random() * 8;
+    if (this.state === 'flee') { if (this.shelter && !this.toShelter && !this.inHouse) { this.planned = false; this.route = null; } return; }
+    if (this.state === 'hide') {
+      // caught in the open again: run on. Inside a house, or after a run a moment ago: stay down
+      if (this.shelter && !this.inHouse) { this.state = 'idle'; } else if (this.inHouse || this.indoor || !at || now < (this.runAgain || 0) || at.distanceTo(this.pos) > 26 || !this.game.world.los(at.x, at.y + 1.3, at.z, this.pos.x, this.pos.y + 0.8, this.pos.z)) return;
     }
-    this.fearT = 10;
+    const again = this.state === 'hide'; this.state = 'flee'; this.walkTo = null; this.fleeFrom = at || this.pos.clone(); this.fleeT = 0; this.act = 'stand';
+    // startle: a short flinch (longer for the elderly) before running
+    if (this.h.isGlb && !again) { this.flinchT = 0.1 + Math.random() * 0.35 + (this.h.old ? 0.2 : 0); if (from) this.yaw = Math.atan2(from.x - this.pos.x, from.z - this.pos.z); }
+    this.dest = null; this.planned = false;
   }
-  pickFlee() {
-    const W = this.game.world;
-    if (this.shelter) { this.fleeGoal = [this.shelter.x, this.shelter.z]; return; }
-    for (let i = 0; i < 12; i++) { const a = Math.atan2(this.pos.z - this.fleeFrom.z, this.pos.x - this.fleeFrom.x) + rng.range(-1, 1); const r = rng.range(14, 30); const p = W.nearestWalkable(this.pos.x + Math.cos(a) * r, this.pos.z + Math.sin(a) * r, 3); if (p) { this.fleeGoal = p; return; } }
-    this.fleeGoal = null;
+  release() { if (this.house) { if (this.house.spot.who === this) this.house.spot.who = null; this.house = null; } }
+  planFlee() {
+    this.planned = true; this.path = null; this.route = null; const pl = places(this.game);
+    if (this.indoor) { this.corner(); return; }
+    if (this.shelter) { this.toShelter = true; this.release(); this.dest = [this.shelter.x, this.shelter.z]; return; }
+    if (this.inHouse && this.house) {      // already in (or in the doorway of) a house: down on the floor, away from the door
+      const { h, spot } = this.house; if ((this.pos.x - h.x) * h.nx + (this.pos.z - h.z) * h.nz < 0.3) this.enter(); else if (Math.hypot(spot.x - this.pos.x, spot.z - this.pos.z) > 0.5) { this.routeT = 0; this.route = [{ x: spot.x, z: spot.z }]; } else this.state = 'hide';
+      return;
+    }
+    this.release(); this.house = this.house || pl.shelter(this, this.fleeFrom, this.near ?? 48);
+    this.dest = this.house ? this.house.h.out : this.near ? null : pl.cover(this, this.fleeFrom);
+    if (!this.dest) this.state = 'hide';
   }
-  damage(amt, src, part, dir) { if (!this.alive) return; super.damage(amt, src, part, dir); this.game.onCivilianHit(this, src); }
+  // someone in a flat: to the corner of the room that is farthest from the noise
+  corner() {
+    const W = this.game.world; let best = null, bs = -1e9; const y = this.pos.y;
+    if (!this.game.level.towers?.at(this.pos)) { this.near = 14; this.indoor = false; this.planFlee(); this.indoor = true; return; }
+    for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; for (const r of [1.2, 2.2, 3.2]) { const x = this.home.x + Math.cos(a) * r, z = this.home.z + Math.sin(a) * r; if (!standFree(W, x, z, y) || Math.abs(W.support(x, z, y + 0.5, 0.15) - y) > 0.3 || !clearLine(W, this.pos.x, this.pos.z, x, z, y)) continue; const s = Math.hypot(x - this.fleeFrom.x, z - this.fleeFrom.z) + Math.random() * 1.5; if (s > bs) { bs = s; best = { x, z }; } } }
+    if (best) this.route = [best]; else this.state = 'hide';
+  }
+  // ---- moving through a doorway: a straight line over fixed points, the walking grid does not reach into the rooms ----
+  followRoute(speed, dt) {
+    const q = this.route[0]; const dx = q.x - this.pos.x, dz = q.z - this.pos.z, L = Math.hypot(dx, dz);
+    if (L < 0.28) { this.route.shift(); this.routeT = 0; if (!this.route.length) { this.route = null; return true; } return false; }
+    const v = Math.min(speed, 2.8, 0.7 + L * 3); this.desiredVel(dx / L * v, dz / L * v, dt, 14); this.routeT = (this.routeT || 0) + dt;
+    if (this.routeT > 4) { this.route = null; this.routeT = 0; return null; }      // wedged: give up
+    return false;
+  }
+  enter() { const { h, spot } = this.house; this.routeT = 0; this.route = [{ x: h.x - h.nx * 0.5, z: h.z - h.nz * 0.5 }, { x: h.x + h.nx * 0.45, z: h.z + h.nz * 0.45 }, { x: spot.x, z: spot.z }]; this.inHouse = true; }
+  leave() { const { h } = this.house; this.routeT = 0; this.route = [{ x: h.x + h.nx * 0.45, z: h.z + h.nz * 0.45 }, { x: h.x - h.nx * 0.5, z: h.z - h.nz * 0.5 }, { x: h.out[0], z: h.out[1] }]; this.act = 'exit'; }
+  // walking somewhere over the grid without getting anywhere = blocked
+  stuck(dt, limit = 1.6) { const l = this._lp || (this._lp = this.pos.clone()); this._lt = (this._lt || 0) + dt; if (l.distanceTo(this.pos) > 0.45) { l.copy(this.pos); this._lt = 0; } if (this._lt > limit) { this._lt = 0; l.copy(this.pos); return true; } return false; }
+  damage(amt, src, part, dir) { if (!this.alive) return; this.release(); super.damage(amt, src, part, dir); this.game.onCivilianHit(this, src); }
+
+  // ---- everyday life ----
+  nextAct() {
+    const G = this.game, W = G.world, R = Math.random; this._lt = 0; this.restless++; this.path = null;
+    if (this.inHouse && this.house) { this.leave(); return; }
+    // two or three legs of walking, then a stop
+    if (this.restless % 3 === 0 && R() < 0.8) { this.act = 'stand'; this.actT = 1.5 + R() * (this.chatty ? 4 : 2.2); this.show = this.pickShow(); return; }
+    if ((this.stay || this.indoor) && Math.hypot(this.home.x - this.pos.x, this.home.z - this.pos.z) > 2.4) { this.act = 'walk'; this.dest = [this.home.x, this.home.z]; return; }      // back after a scare
+    if (this.stay || this.indoor) {      // vendors, families at home: a few steps around their place
+      const y = this.pos.y; for (let i = 0; i < 10; i++) { const a = R() * 6.283, r = 0.5 + R() * (this.indoor ? 1.6 : 1.1), x = this.home.x + Math.cos(a) * r, z = this.home.z + Math.sin(a) * r; if (Math.hypot(x - this.pos.x, z - this.pos.z) > 0.5 && standFree(W, x, z, y) && Math.abs(W.support(x, z, y + 0.4, 0.15) - y) < 0.3 && clearLine(W, this.pos.x, this.pos.z, x, z, y)) { this.act = 'step'; this.route = [{ x, z }]; this.routeT = 0; return; } }
+      this.act = 'stand'; this.actT = 1.5 + R() * 2; this.show = this.pickShow(); return;
+    }
+    const pl = places(G);
+    if (R() < 0.3) { const h = pl.shelter(this, null, 30, true); if (h) { this.release(); this.house = h; h.spot.who = this; this.act = 'visit'; this.dest = h.h.out; return; } }
+    const lab = pl.region(this.pos); for (let i = 0; i < 6; i++) { const a = R() * 6.283, r = 5 + R() * 10; const p = pl.walk(this.home.x + Math.cos(a) * r, this.home.z + Math.sin(a) * r, 3, lab); if (p && Math.hypot(p[0] - this.pos.x, p[1] - this.pos.z) > 3.5 && !pl.hostileNear(p[0], p[1], 5)) { this.act = 'walk'; this.dest = p; return; } }
+    this.act = 'stand'; this.actT = 1 + R() * 1.5; this.show = this.pickShow();
+  }
+  pickShow() { const c = this.h.clips; if (!c) return null; const l = ['idle', 'chat', 'chat']; if (c.wave) l.push('wave'); if (c.pick && this.stay) l.push('pick', 'pick'); return l[Math.floor(Math.random() * l.length)]; }
+  // turn to whoever is close, so that a stop looks like a conversation
+  faceSomeone(dt) { this.lookT = (this.lookT || 0) - dt; if (this.lookT <= 0) { this.lookT = 1; this.look = null; let bd = 16; for (const c of this.game.civilians) { if (c === this || !c.alive || c.hidden) continue; const d = c.pos.distanceToSquared(this.pos); if (d < bd && Math.abs(c.pos.y - this.pos.y) < 1) { bd = d; this.look = c; } } } if (this.look) this.yaw = dampAngle(this.yaw, Math.atan2(this.look.pos.x - this.pos.x, this.look.pos.z - this.pos.z), 3, dt); }
+
   update(dt) {
     if (!this.alive) { this.deadStep(dt); return; }
     let speed = 0; let anim = null;
     if (this.state === 'idle') {
-      this.wanderT -= dt;
-      if (this.walkTo) { const q = this.walkTo; speed = 1.4; if (this.navTo(q.x, q.z, speed, dt, 0.5, q.y)) this.walkTo = null; }
-      else if (this.stay) { this.desiredVel(0, 0, dt); }
-      else {
-        if (this.wanderT <= 0) { this.wanderT = rng.range(4, 10); const p = this.game.world.nearestWalkable(this.home.x + rng.range(-7, 7), this.home.z + rng.range(-7, 7), 3); this.goal = p; }
-        if (this.goal) { speed = this.walkSpeed; if (this.navTo(this.goal[0], this.goal[1], speed, dt, 0.6)) this.goal = null; } else this.desiredVel(0, 0, dt);
-      }
-      if (speed < 0.3 && this.h.isGlb) anim = this.chatty ? 'chat' : 'idle';
+      if (this.walkTo) { const q = this.walkTo; speed = 1.4; if (this.navTo(q.x, q.z, speed, dt, 0.5, q.y)) { this.walkTo = null; this.home.copy(this.pos); this.act = 'stand'; this.actT = 2; } }
+      else if (this.act === 'walk' || this.act === 'visit') {
+        speed = this.walkSpeed; const done = this.navTo(this.dest[0], this.dest[1], speed, dt, this.act === 'visit' ? 0.45 : 0.6);
+        if (done && this.act === 'visit') { this.enter(); this.act = 'entering'; } else if (done) this.nextAct(); else if (this.stuck(dt)) { if (this.house) this.house.h.bad = this.game.time + 60; this.release(); this.nextAct(); }
+      } else if (this.act === 'entering' || this.act === 'exit' || this.act === 'step') {
+        speed = this.walkSpeed; const r = this.route ? this.followRoute(speed, dt) : true;
+        if (r !== false) {
+          if (this.act === 'entering' && r) { this.act = 'stand'; this.actT = 4 + Math.random() * 6; this.show = this.pickShow(); }
+          else if (this.act === 'entering') { this.leave(); }
+          else if (this.act === 'exit') { this.inHouse = false; this.release(); this.nextAct(); }
+          else { this.act = 'stand'; this.actT = 1.2 + Math.random() * 2.6; this.show = this.pickShow(); }
+        }
+      } else { this.desiredVel(0, 0, dt); this.actT -= dt; this.faceSomeone(dt); if (this.actT <= 0) this.nextAct(); }
+      if (speed < 0.3 && this.h.isGlb) anim = this.show || (this.chatty ? 'chat' : 'idle');
     } else if (this.state === 'flee') {
+      this.fleeT += dt;
       if (this.flinchT > 0) { this.flinchT -= dt; this.desiredVel(0, 0, dt, 30); anim = 'flinch'; }
-      else if (this.fleeGoal) { speed = this.fleeSpeed; if (this.h.old) anim = 'creep'; if (this.navTo(this.fleeGoal[0], this.fleeGoal[1], speed, dt, this.shelter ? 2.6 : 1)) { this.state = 'hide'; if (this.shelter) { this.safe = true; } } } else this.state = 'hide';
-    } else if (this.state === 'hide') { this.desiredVel(0, 0, dt); this.fearT -= dt; anim = 'cower'; if (this.fearT <= 0 && !this.shelter) this.state = 'idle'; }
-    if (speed > 0.3) this.yaw = dampAngle(this.yaw, Math.atan2(this.st.vel.x, this.st.vel.z), 7, dt);
+      else {
+        if (!this.planned) {
+          // still inside a doorway but not hiding there (evacuation): step out first
+          if (this.inHouse && this.house && this.shelter) { this.leave(); this.planned = true; this.dest = null; } else this.planFlee();
+        }
+        speed = this.fleeSpeed; if (this.h.old) anim = 'walk';
+        if (this.route) {
+          const r = this.followRoute(speed, dt);
+          if (r !== false) { if (this.act === 'exit') { this.act = 'stand'; this.inHouse = false; this.release(); this.planned = false; } else { this.state = 'hide'; if (r === null) this.fearT = Math.min(this.fearT, 3); } }
+        } else if (this.dest) {
+          if (this.navTo(this.dest[0], this.dest[1], speed, dt, this.shelter ? 2.6 : this.house ? 0.5 : 1)) {
+            if (this.shelter) { this.safe = true; this.state = 'hide'; } else if (this.house) this.enter(); else { this.state = 'hide'; this.runAgain = this.game.time + 2.5; }
+          } else if (this.stuck(dt, 1.3)) { if (this.house) this.house.h.bad = this.game.time + 45; this.release(); this.path = null; if (!this.shelter) this.planned = false; }
+          else if (this.fleeT > 25 && !this.shelter) { this.release(); this.state = 'hide'; }
+        }
+      }
+    } else if (this.state === 'hide') {
+      this.desiredVel(0, 0, dt); this.fearT -= dt; anim = 'cower';
+      if (this.fearT <= 0 && !this.shelter) { this.state = 'idle'; this.act = 'stand'; this.actT = 0.5 + Math.random() * 2; this.show = 'idle'; this.restless = 0; }
+    }
+    if (speed > 0.3 && this.st.vel.x ** 2 + this.st.vel.z ** 2 > 0.04) this.yaw = dampAngle(this.yaw, Math.atan2(this.st.vel.x, this.st.vel.z), 9, dt);
     this.sprinting = speed > 4;
-    this.physics(dt);
+    const R0 = this.radius; if (this.inHouse || this.route) this.radius = 0.22; this.physics(dt); this.radius = R0;
     if (this.safe) { this.h.root.visible = false; this.hidden = true; }
     this.syncVisual(dt, { crouch: this.state === 'hide', cover: this.state === 'hide' || (this.state === 'flee' && Math.sin(this.id) > 0.3 && !this.h.isGlb), anim });
   }

@@ -15,12 +15,12 @@ import { restore } from './save.js';
 
 const V = THREE.Vector3;
 export const ENVS = {
-  dawn:   { sunElev: 8, sunAzim: 100, sunColor: '#ffae70', sunI: 2.6, hemiSky: '#ffd0a0', hemiGround: '#6a5540', hemiI: 0.55, fog: '#d6ad86', fogD: 0.0048, exposure: 0.95, turbidity: 10, rayleigh: 2.6, mie: 0.012, grade: { sat: 0.88, contrast: 1.08, lift: [0.025, 0.012, 0], gain: [1.06, 1.0, 0.9] } },
-  noon:   { sunElev: 60, sunAzim: 200, sunColor: '#fff0d4', sunI: 3.3, hemiSky: '#dfe8f2', hemiGround: '#8a7356', hemiI: 0.6, fog: '#d8c5a2', fogD: 0.0034, exposure: 0.82, turbidity: 12, rayleigh: 1.2, mie: 0.01, grade: { sat: 0.84, contrast: 1.07, lift: [0.02, 0.015, 0.005], gain: [1.04, 1.0, 0.94] } },
-  dusk:   { sunElev: 4, sunAzim: 285, sunColor: '#ff8448', sunI: 2.1, hemiSky: '#f0a888', hemiGround: '#4a3a30', hemiI: 0.45, fog: '#b98466', fogD: 0.0042, exposure: 1.05, turbidity: 8, rayleigh: 3.2, mie: 0.015, night: false, lights: true, grade: { sat: 0.95, contrast: 1.1, lift: [0.02, 0.0, 0.02], gain: [1.08, 0.96, 0.9] } },
-  night:  { sunElev: 38, sunAzim: 140, sunColor: '#9cb3ff', sunI: 0.32, hemiSky: '#34466a', hemiGround: '#121210', hemiI: 0.28, fog: '#0b111d', fogD: 0.0085, exposure: 1.5, night: true, lights: true, skyNight: 0x060a12, envI: 0.18, grade: { sat: 0.75, contrast: 1.12, lift: [0.0, 0.01, 0.03], gain: [0.95, 1.0, 1.1] } },
-  morning:{ sunElev: 24, sunAzim: 120, sunColor: '#ffe0b8', sunI: 3.1, hemiSky: '#cfe3ff', hemiGround: '#7a6448', hemiI: 0.6, fog: '#c8c4b6', fogD: 0.0024, exposure: 0.9, turbidity: 6, rayleigh: 1.6, grade: { sat: 0.95, contrast: 1.06, lift: [0.01, 0.01, 0.01], gain: [1.03, 1.0, 0.96] } },
-  desert: { sunElev: 42, sunAzim: 235, sunColor: '#ffe0a8', sunI: 3.6, hemiSky: '#cfe0ff', hemiGround: '#a08460', hemiI: 0.6, fog: '#e2cba0', fogD: 0.0026, exposure: 0.82, turbidity: 9, rayleigh: 1.1, grade: { sat: 0.9, contrast: 1.08, lift: [0.02, 0.012, 0], gain: [1.05, 1.0, 0.9] } },
+  dawn:   { sunElev: 8, sunAzim: 100, sunColor: '#ffae70', sunI: 2.6, hemiSky: '#ffd0a0', hemiGround: '#7d654c', hemiI: 1.25, fog: '#d6ad86', fogD: 0.0048, exposure: 1.16, turbidity: 10, rayleigh: 2.6, mie: 0.012, grade: { sat: 1.02, contrast: 1.08, lift: [0.025, 0.012, 0], gain: [1.06, 1.0, 0.9] } },
+  noon:   { sunElev: 60, sunAzim: 200, sunColor: '#fff0d4', sunI: 3.3, hemiSky: '#dfe8f2', hemiGround: '#94795a', hemiI: 1.0, fog: '#d8c5a2', fogD: 0.0034, exposure: 0.92, turbidity: 12, rayleigh: 1.2, mie: 0.01, grade: { sat: 1.0, contrast: 1.07, lift: [0.02, 0.015, 0.005], gain: [1.04, 1.0, 0.94] } },
+  dusk:   { sunElev: 4, sunAzim: 285, sunColor: '#ff8448', sunI: 2.1, hemiSky: '#f0a888', hemiGround: '#5f4a3e', hemiI: 1.15, fog: '#b98466', fogD: 0.0042, exposure: 1.25, turbidity: 8, rayleigh: 3.2, mie: 0.015, night: false, lights: true, grade: { sat: 1.04, contrast: 1.1, lift: [0.02, 0.0, 0.02], gain: [1.08, 0.96, 0.9] } },
+  night:  { sunElev: 38, sunAzim: 140, sunColor: '#9cb3ff', sunI: 0.32, hemiSky: '#34466a', hemiGround: '#161a20', hemiI: 0.42, fog: '#0b111d', fogD: 0.0085, exposure: 1.6, night: true, lights: true, skyNight: 0x060a12, envI: 0.18, grade: { sat: 0.85, contrast: 1.12, lift: [0.0, 0.01, 0.03], gain: [0.95, 1.0, 1.1] } },
+  morning:{ sunElev: 24, sunAzim: 120, sunColor: '#ffe0b8', sunI: 3.1, hemiSky: '#cfe3ff', hemiGround: '#86704f', hemiI: 1.0, fog: '#c8c4b6', fogD: 0.0024, exposure: 1.0, turbidity: 6, rayleigh: 1.6, grade: { sat: 1.06, contrast: 1.06, lift: [0.01, 0.01, 0.01], gain: [1.03, 1.0, 0.96] } },
+  desert: { sunElev: 42, sunAzim: 235, sunColor: '#ffe0a8', sunI: 3.6, hemiSky: '#cfe0ff', hemiGround: '#a88a64', hemiI: 0.95, fog: '#e2cba0', fogD: 0.0026, exposure: 0.92, turbidity: 9, rayleigh: 1.1, grade: { sat: 1.03, contrast: 1.08, lift: [0.02, 0.012, 0], gain: [1.05, 1.0, 0.9] } },
 };
 
 // how far a round can punch through a surface [max thickness m, remaining energy]
@@ -32,6 +32,7 @@ import { civFile, CIV_KINDS } from './glbbody.js';
 import { Town, loadTownAssets } from './town.js';
 import { loadSettlementAssets } from './settlement.js';
 import { loadInteriors, breakPane } from './interiors.js';
+import { Pigeons, skyline } from './scenery.js';
 import { Fauna, loadFauna, wantsFauna } from './fauna.js';
 export class Game {
   constructor(gfx, audio, hud, input) {
@@ -46,7 +47,7 @@ export class Game {
     await new Promise(r => setTimeout(r, 30));
     if (!this._modelsLoaded) { this.hud.loading(true, 'טוען דמויות, נשקים ורכבים...'); await loadModels(ALL_MODELS); this._modelsLoaded = true; }
     // the equipped weapons' 3D models are fetched on demand (the armory holds many — loading all of them every time would be wasteful)
-    const wm = [loadout?.primary, loadout?.secondary, ...(mission.extraWeapons || [])].map(id => WEAPONS[id] && glbFileOf(WEAPONS[id].model)).filter(Boolean);
+    const wm = [loadout?.primary, loadout?.secondary, 'ak', 'svd', ...(mission.extraWeapons || [])].map(id => WEAPONS[id] && glbFileOf(WEAPONS[id].model)).filter(Boolean);
     if (wm.some(n => !has(n))) { this.hud.loading(true, 'טוען את הנשק שנבחר...'); await loadModels(wm); }
     // Meshy civilians (every mission) + the mission's asset pack district
     { const kinds = Object.keys(CIV_KINDS).filter(k => mission.assets === 'town' || (!['falafel-vendor', 'grocer'].includes(k) && !(mission.theme === 'community' && k === 'elderly-woman-headscarf')));
@@ -59,7 +60,7 @@ export class Game {
     this.level = BUILDERS[mission.theme](this.scene, mission.seed || 100, mission); lap('level');
     this.world = this.level.world;
     this.hud.loading(true, 'מציב כוחות...'); await new Promise(r => setTimeout(r, 10));
-    this.gfx.setEnvironment(env); this.env = env; lap('env');
+    this.gfx.setEnvironment(env); this.env = env; this.gfx.reflect(this.scene); lap('env');
     this.fx = new FX(this.scene, this.camera);
     try { this.litter = scatterLitter(this.scene, this.world, mission.seed || 100, { mobile: 420, low: 600, medium: 1000 }[settings.preset] ?? 1500); } catch (e) { console.warn('litter', e); this.litter = null; }
     for (const s of this.level.smokes) this.fx.addSmokeColumn(s);
@@ -93,6 +94,8 @@ export class Game {
     this.mode = 'foot'; this.drivingVehicle = null; this.drone = null;
     lap('actors'); this.resuming = !!resume || !!(net && !net.versus && net.isGuest); this.script = mission.setup(this, P); lap('setup');
     this.fauna = null; if (wantsFauna(mission)) { try { this.fauna = new Fauna(this, mission); } catch (e) { console.warn('[fauna]', e); } } lap('fauna');
+    try { skyline(this.level, mission.theme); } catch (e) { console.warn('[skyline]', e); }
+    this.pigeons = null; try { this.pigeons = new Pigeons(this); } catch (e) { console.warn('[pigeons]', e); }
     this.objectives = this.script.objectives;
     this.time = 0; this.running = true; this.paused = false; this.setupIts = this.nIt;
     this.hud.buildMinimap(this.world, this.level); lap('minimap');
@@ -176,8 +179,9 @@ export class Game {
       if (d > 8 && d * 1.7 >= r && !this.world.los(pos.x, pos.y + 1.2, pos.z, e.pos.x, e.pos.y + 1.4, e.pos.z)) continue;
       e.alert(src?.pos || pos);
     }
-    for (const c of this.civilians) if (c.alive && c.pos.distanceTo(pos) < Math.min(r, 45)) c.scare(pos);
-    this.town?.onNoise(pos, r, src); this.fauna?.onNoise(pos, r);
+    // a gunshot carries much farther than the range in which it gives a position away: everybody within 60 m runs, whoever fired it (a suppressed one only close by)
+    const fear = r < 16 ? r : 60; for (const c of this.civilians) if (c.alive && c.pos.distanceTo(pos) < fear) c.scare(pos);
+    this.town?.onNoise(pos, r, src); this.fauna?.onNoise(pos, r); if (r > 30 && pos.distanceToSquared(this.player.pos) < 6400) this.pigeons?.startle(pos);
   }
   fail(reason, voice) { if (this.failed || this.done || this.guest) return; this.failed = reason; if (voice) this.audio.say(voice, { priority: 3, force: true }); this.hud.toast(reason, 'fail'); this.after(2.6, () => this.finish(false)); }
   complete() { if (this.done || this.failed || this.guest) return; this.done = true; this.audio.say('r_done', { priority: 3, force: true }); this.after(3.5, () => this.audio.say('h_victory', { priority: 2, force: true })); this.after(5.2, () => this.finish(true)); this.hud.toast('המשימה הושלמה!', 'obj'); }
@@ -188,7 +192,7 @@ export class Game {
   }
   dispose() {
     this.net?.detach(); geo.force = null;
-    this.running = false; this.town?.dispose(); this.town = null; this.fauna?.dispose(); this.fauna = null; this.audio.stopAmbience(); this.audio.stopMusic(); this.gfx.setNVG(false); this.gfx.setViewModel(null);
+    this.running = false; this.town?.dispose(); this.town = null; this.fauna?.dispose(); this.fauna = null; this.pigeons?.dispose(); this.pigeons = null; this.audio.stopAmbience(); this.audio.stopMusic(); this.gfx.setNVG(false); this.gfx.setViewModel(null);
     if (this.drone) { this.scene.remove(this.drone.obj); this.drone = null; }
     for (const a of this.actors || []) a.remove(); for (const v of this.vehicles || []) v.remove();
     for (const g of this.grenadesLive || []) this.scene.remove(g.mesh); for (const p of this.projectiles || []) this.scene.remove(p.mesh);
@@ -466,7 +470,7 @@ export class Game {
     // combat intensity
     this.combatT -= dt; if (this.combatT <= 0) this.inCombat = false;
     this.audio.intensity = damp(this.audio.intensity, this.inCombat ? 1 : 0.15, 0.8, dt);
-    this.town?.update(dt); this.fauna?.update(dt); this.updateLamps(dt); this.updateIndoor(dt);
+    this.town?.update(dt); this.fauna?.update(dt); this.pigeons?.update(dt); this.updateLamps(dt); this.updateIndoor(dt);
     if ((this.saveT += dt) >= 4) { this.saveT = 0; this.onAutosave?.(); }
     this.updateCamera(dt);
     this.updateRoomLight(dt);

@@ -7,7 +7,7 @@ const cache = new Map();
 let maxAniso = 8;
 export function setMaxAnisotropy(a) { maxAniso = a; }
 export function getMaxAnisotropy() { return maxAniso; }
-const texSize = () => [256, 256, 512, 1024, 2048][settings.texQ || 2];
+const texSize = () => [256, 384, 512, 1024, 2048][settings.texQ || 2];
 
 function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d', { willReadFrequently: true }); return c; }
 
@@ -174,16 +174,29 @@ export function stoneBlocks(hex = '#d9ccb0', seed = 3) { // Jerusalem / old-town
     grain(ctx, S, 20, seed);
   }, { normal: 3 });
 }
+// fine branching cracks: a jagged line that thins out, with a pale worn lip on one side
+function fissures(ctx, S, n, seed, dark = 0.4) {
+  const r = new RNG(seed), u = S / 512; const go = (x, y, a, len, w, d) => { for (let i = 0; i < len; i++) { a += (r.next() - 0.5) * 0.9; const st = r.range(3, 9) * u, X = x + Math.cos(a) * st, Y = y + Math.sin(a) * st, k = w * (1 - i / len * 0.8); for (const [ox, oy] of [[0, 0], [S, 0], [-S, 0], [0, S], [0, -S]]) { ctx.lineWidth = Math.max(0.5, k * u); ctx.strokeStyle = `rgba(235,225,205,${dark * 0.22})`; ctx.beginPath(); ctx.moveTo(x + ox + u, y + oy + u); ctx.lineTo(X + ox + u, Y + oy + u); ctx.stroke(); ctx.strokeStyle = `rgba(16,14,12,${dark * (0.6 + r.next() * 0.4)})`; ctx.beginPath(); ctx.moveTo(x + ox, y + oy); ctx.lineTo(X + ox, Y + oy); ctx.stroke(); } if (d < 2 && r.next() < 0.07) go(X, Y, a + (r.next() < 0.5 ? 1 : -1) * r.range(0.5, 1.2), len * 0.45 | 0, k * 0.7, d + 1); x = X; y = Y; } };
+  for (let i = 0; i < n; i++) go(r.next() * S, r.next() * S, r.next() * 6.28, r.int(18, 46), r.range(0.9, 1.7), 0);
+}
 export function asphalt(seed = 4) {
   return build('asphalt' + seed, (ctx, S) => {
-    ctx.fillStyle = '#4a4744'; ctx.fillRect(0, 0, S, S);
-    layerNoise(ctx, S, { period: 8, seed, alpha: 0.45, op: 'overlay' });
-    const r = new RNG(seed);
-    for (let i = 0; i < S * 6; i++) { const v = r.int(30, 140); ctx.fillStyle = `rgba(${v},${v},${v},0.5)`; ctx.fillRect(r.next() * S, r.next() * S, S / 512, S / 512); }
-    stains(ctx, S, 6, seed + 1, 'rgba(160,140,110,0.15)');
-    cracks(ctx, S, 6, seed + 2, 'rgba(15,15,15,0.55)', 1.5);
-    grain(ctx, S, 10, seed);
-  }, { normal: 1.5 });
+    ctx.fillStyle = '#55524d'; ctx.fillRect(0, 0, S, S); const r = new RNG(seed), u = S / 512;
+    layerNoise(ctx, S, { period: 5, seed, alpha: 0.32, op: 'overlay' }); layerNoise(ctx, S, { period: 16, seed: seed + 5, alpha: 0.3, op: 'overlay' });
+    for (let i = 0; i < 15000; i++) { const v = r.int(26, 150), s = r.range(0.7, 2.1) * u; ctx.fillStyle = `rgba(${v},${v - 3},${v - 8},${r.range(0.25, 0.6)})`; ctx.fillRect(r.next() * S, r.next() * S, s, s); } // the stones in the tar
+    for (let i = 0; i < 1; i++) { const x = r.range(0.05, 0.6) * S, y = r.range(0.05, 0.6) * S, w = r.range(0.16, 0.34) * S, h = r.range(0.12, 0.3) * S; ctx.fillStyle = 'rgba(28,27,26,0.17)'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = 'rgba(20,18,16,0.22)'; ctx.lineWidth = 2 * u; ctx.strokeRect(x, y, w, h); } // old repairs
+    stains(ctx, S, 7, seed + 1, 'rgba(176,152,116,0.13)'); stains(ctx, S, 3, seed + 6, 'rgba(12,11,10,0.2)'); fissures(ctx, S, 7, seed + 2, 0.55); grain(ctx, S, 12, seed);
+  }, { normal: 2.2 });
+}
+// concrete paving stones, each with its own tone, sandy joints and chipped corners
+export function paving(hex = '#b5ada0', seed = 9) {
+  return build('paving' + hex + seed, (ctx, S) => {
+    ctx.fillStyle = '#6f6350'; ctx.fillRect(0, 0, S, S); const r = new RNG(seed), u = S / 512, rows = 8, cols = 4, H = S / rows, W = S / cols, base = parseInt(hex.slice(1), 16), R = base >> 16, G = base >> 8 & 255, B = base & 255;
+    for (let y = 0; y < rows; y++) for (let x = -1; x < cols; x++) { const q = ((x + cols) % cols) + y * 10, rr = new RNG(seed * 97 + q * 13 + 1), k = rr.range(0.84, 1.08), w = rr.next() < 0.18 ? [1.0, 0.93, 0.85] : [1, 1, 1], X = x * W + (y % 2 ? W / 2 : 0), Y = y * H, g = 2.6 * u, c = (v, i) => Math.min(255, v * k * w[i]) | 0; const lg = ctx.createLinearGradient(0, Y, 0, Y + H); lg.addColorStop(0, `rgb(${c(R * 1.05, 0)},${c(G * 1.05, 1)},${c(B * 1.05, 2)})`); lg.addColorStop(1, `rgb(${c(R * 0.95, 0)},${c(G * 0.95, 1)},${c(B * 0.95, 2)})`); ctx.fillStyle = lg; ctx.beginPath(); ctx.roundRect(X + g, Y + g, W - 2 * g, H - 2 * g, 5 * u); ctx.fill(); if (rr.next() < 0.2) { ctx.fillStyle = '#665b4a'; ctx.beginPath(); ctx.arc(X + (rr.next() < 0.5 ? g : W - g), Y + (rr.next() < 0.5 ? g : H - g), rr.range(3, 9) * u, 0, 6.3); ctx.fill(); } }
+    for (let i = 0; i < 9000; i++) { const v = r.int(50, 210), s = r.range(0.6, 1.7) * u; ctx.fillStyle = `rgba(${v},${v - 6},${v - 16},0.3)`; ctx.fillRect(r.next() * S, r.next() * S, s, s); }
+    layerNoise(ctx, S, { period: 3, seed, alpha: 0.34, op: 'overlay' }); stains(ctx, S, 6, seed + 1, 'rgba(120,98,66,0.2)'); stains(ctx, S, 4, seed + 4, 'rgba(34,30,26,0.2)'); for (let i = 0; i < 9; i++) { ctx.fillStyle = 'rgba(40,37,34,0.4)'; ctx.beginPath(); ctx.ellipse(r.next() * S, r.next() * S, 3.4 * u, 2.7 * u, 0, 0, 6.3); ctx.fill(); }
+    fissures(ctx, S, 3, seed + 2, 0.4); grain(ctx, S, 12, seed);
+  }, { normal: 3 });
 }
 export function ground(hex = '#b59a72', seed = 5, pebbles = true) {
   return build('ground' + hex + seed + pebbles, (ctx, S) => {
@@ -261,6 +274,12 @@ export function fabric(hex = '#4b5132', seed = 10, pattern = null) {
         for (let k = 0; k < 7; k++) { x += r.range(-S * 0.08, S * 0.08); y += r.range(-S * 0.05, S * 0.05); ctx.lineTo(x, y); }
         ctx.closePath(); ctx.fill();
       }
+    }
+    if (pattern === 'camo') { // soft-edged field uniform blotches, tiling
+      const r = new RNG(seed), cols = ['#3f4230', '#7d7356', '#4d4433', '#2f3026', '#6a6a4c'];
+      for (let i = 0; i < 90; i++) { ctx.fillStyle = r.pick(cols); ctx.globalAlpha = 0.5 + r.next() * 0.35; const cx = r.next() * S, cy = r.next() * S, n = 11, q = S * r.range(0.025, 0.085), p = []; for (let k = 0; k < n; k++) { const a = k / n * 6.283, d = q * r.range(0.45, 1.2); p.push([Math.cos(a) * d * 1.6, Math.sin(a) * d]); }
+        for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { ctx.beginPath(); for (let k = 0; k <= n; k++) { const a = p[k % n], b = p[(k + 1) % n], mx = (a[0] + b[0]) / 2 + cx + ox, my = (a[1] + b[1]) / 2 + cy + oy; if (!k) ctx.moveTo(mx, my); else ctx.quadraticCurveTo(a[0] + cx + ox, a[1] + cy + oy, mx, my); } ctx.fill(); } }
+      ctx.globalAlpha = 1;
     }
     if (pattern === 'denim') { layerNoise(ctx, S, { period: 32, seed, alpha: 0.35, op: 'overlay' }); }
     // weave
@@ -541,12 +560,15 @@ export function clockFace() {
   ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(S / 2, S / 2); ctx.lineTo(S / 2, S * 0.24); ctx.stroke(); ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(S / 2, S / 2); ctx.lineTo(S * 0.7, S * 0.56); ctx.stroke();
   const res = { map: toTex(c, true, false) }; cache.set('clock', res); return res;
 }
-export function hesco() { // wire mesh over sand-filled geotextile
+export function hesco() { // galvanised mesh over sand-filled cloth: the cloth swells a little in every square, wire crosses over it
   return build('hesco', (ctx, S) => {
-    ctx.fillStyle = '#9c8a64'; ctx.fillRect(0, 0, S, S); layerNoise(ctx, S, { period: 6, seed: 41, alpha: 0.45, op: 'overlay' });
-    ctx.strokeStyle = 'rgba(70,72,66,0.95)'; ctx.lineWidth = Math.max(2, S / 160); const n = 8;
-    for (let i = 0; i <= n; i++) { const p = i * S / n; ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, S); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(S, p); ctx.stroke(); }
-  });
+    const u = S / 512, n = 14, q = S / n, r = new RNG(41); ctx.fillStyle = '#a08d69'; ctx.fillRect(0, 0, S, S); layerNoise(ctx, S, { period: 4, seed: 41, alpha: 0.5, op: 'overlay' });
+    for (let i = 0; i < S; i += 2 * u) { ctx.fillStyle = `rgba(70,58,38,${r.range(0.02, 0.09)})`; ctx.fillRect(i, 0, u, S); ctx.fillRect(0, i, S, u); } // weave
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const g = ctx.createRadialGradient((x + 0.45) * q, (y + 0.38) * q, q * 0.05, (x + 0.5) * q, (y + 0.5) * q, q * 0.72); g.addColorStop(0, `rgba(255,240,206,${r.range(0.07, 0.17)})`); g.addColorStop(0.6, 'rgba(120,100,70,0)'); g.addColorStop(1, 'rgba(42,32,18,0.3)'); ctx.fillStyle = g; ctx.fillRect(x * q, y * q, q, q); }
+    stains(ctx, S, 5, 43, 'rgba(66,46,24,0.24)'); { const g = ctx.createLinearGradient(0, S * 0.7, 0, S); g.addColorStop(0, 'rgba(60,46,28,0)'); g.addColorStop(1, 'rgba(60,46,28,0.4)'); ctx.fillStyle = g; ctx.fillRect(0, S * 0.7, S, S * 0.3); }
+    const w = Math.max(1, 2.1 * u); for (let i = 0; i <= n; i++) { const p = i * q; for (const v of [0, 1]) { const a = (o, s, c) => { ctx.strokeStyle = c; ctx.lineWidth = s; ctx.beginPath(); if (v) { ctx.moveTo(p + o, 0); ctx.lineTo(p + o, S); } else { ctx.moveTo(0, p + o); ctx.lineTo(S, p + o); } ctx.stroke(); }; a(1.7 * u, w * 1.4, 'rgba(28,22,12,0.42)'); a(0, w, '#77776f'); a(-0.6 * u, w * 0.4, 'rgba(214,214,204,0.6)'); } }
+    for (let i = 0; i < 40; i++) { ctx.fillStyle = 'rgba(120,66,30,0.5)'; ctx.fillRect(Math.round(r.next() * n) * q - u, r.next() * S, 2 * u, r.range(6, 26) * u); } // rust
+  }, { normal: 2.6 });
 }
 export function frond() { // palm leaf with transparent gaps
   return build('frond', (ctx, S) => {

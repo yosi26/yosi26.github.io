@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TX from './textures.js';
 import { clamp } from './util.js';
+import { surface, leafMat, leafCards } from './gfxplus.js';
+import { geoPreset } from './settings.js';
 
 
 // ---- grime / wear shader: dirt near the ground, rain streaks, large soft stains (world-space, no extra textures) ----
@@ -13,35 +15,48 @@ float gN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
 `;
 const GRIME_FRAG = `
 {
-  float gv = 1.0 - smoothstep(0.35, 0.8, abs(vGN.y));          // 1 on walls, 0 on roofs / floors
-  float gx = vGW.x * abs(vGN.z) + vGW.z * abs(vGN.x);          // coordinate running along the wall
+  float gY = vKW.y - kaG.y; float gv = 1.0 - smoothstep(0.35, 0.8, abs(vKN.y));          // 1 on walls, 0 on roofs / floors
+  float gx = vKW.x * abs(vKN.z) + vKW.z * abs(vKN.x);          // coordinate running along the wall
   float gb = gN(vec2(gx * 2.6, 3.7));
-  float gDirt = (1.0 - smoothstep(0.05, 0.9 + gb * 1.1, vGW.y)) * gv;              // dirt band at the base
-  float gSplash = (1.0 - smoothstep(0.0, 0.35 + gb * 0.5, vGW.y)) * gv;           // dark splash right at the ground
-  float gS1 = gN(vec2(gx * 5.5, vGW.y * 0.16 + gx * 0.03));                        // long vertical rain streaks
+  float gDirt = (1.0 - smoothstep(0.05, 0.9 + gb * 1.1, gY)) * gv;              // dirt band at the base
+  float gSplash = (1.0 - smoothstep(0.0, 0.35 + gb * 0.5, gY)) * gv;           // dark splash right at the ground
+  float gS1 = gN(vec2(gx * 5.5, gY * 0.16 + gx * 0.03));                        // long vertical rain streaks
   float gLen = gN(vec2(gx * 1.7 + 9.0, 5.0));
-  float gStreak = smoothstep(0.64, 0.92, gS1) * smoothstep(0.3, 0.75, gLen) * gv * (0.45 + 0.55 * smoothstep(1.0, 6.0, vGW.y));
-  float gBl = gN(vGW.xz * 0.21 + vGW.y * 0.27) * 0.58 + gN(vGW.xz * 0.83 + vGW.y * 1.05 + 4.0) * 0.42;
+  float gStreak = smoothstep(0.64, 0.92, gS1) * smoothstep(0.3, 0.75, gLen) * gv * (0.45 + 0.55 * smoothstep(1.0, 6.0, gY));
+  float gBl = gN(vKW.xz * 0.21 + gY * 0.27) * 0.58 + gN(vKW.xz * 0.83 + gY * 1.05 + 4.0) * 0.42;
   vec3 gc = diffuseColor.rgb;
-  gc *= 0.84 + gBl * 0.30;                                                        // broad stains
+  gc *= mix( 0.93 + gBl * 0.12, 0.84 + gBl * 0.30, gv );                                                        // broad stains
   gc = mix(gc, gc * vec3(0.50, 0.45, 0.39), gDirt * 0.78);                         // earthy dirt
   gc *= 1.0 - gSplash * 0.30;
   gc = mix(gc, gc * vec3(0.66, 0.64, 0.62), gStreak * 0.7);                        // rain streaks
   diffuseColor.rgb = gc;
 }
 `;
-function addGrime(m) {
+// painted windows: the dark cool pixels of a facade are glass, they reflect the sky and catch the sun
+const WINDOW_FRAG = `
+float kaGlass = 0.0;
+{ vec3 wc = diffuseColor.rgb; float wl = dot( wc, vec3( 0.33 ) ); kaGlass = ( 1.0 - smoothstep( 0.05, 0.13, wl ) ) * smoothstep( -0.004, 0.006, wc.b - wc.r ) * ( 1.0 - smoothstep( 0.35, 0.8, abs( vKN.y ) ) ); }
+`;
+const GLASS_FRAG = `
+if ( kaGlass > 0.01 ) {
+  vec3 wv = normalize( vKW - cameraPosition ), wn = normalize( vKN ); vec3 wr = reflect( wv, wn ); float fr = 0.12 + 0.75 * pow( 1.0 - abs( dot( wv, wn ) ), 3.0 );
+  float pane = kaD1.b * 0.0 + gN( floor( vKW.xz * 0.9 + vKW.y * 0.31 ) * 3.1 ); vec3 sky = vec3( 0.55, 0.68, 0.86 );
+  #ifdef USE_FOG
+    sky = mix( fogColor, sky, clamp( wr.y * 1.6 + 0.15, 0.0, 1.0 ) * step( 0.12, dot( fogColor, vec3( 0.33 ) ) ) ); sky += kaGlow * pow( max( dot( wr, kaSun ), 0.0 ), 60.0 ) * 3.0;
+  #endif
+  sky *= 0.75 + 0.5 * pane;
+  outgoingLight = mix( outgoingLight, sky, kaGlass * fr );
+}
+`;
+function addGrime(m, facade = false) {
   m.userData.grime = true;
-  m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vGW;\nvarying vec3 vGN;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvGN = normalize(mat3(modelMatrix) * objectNormal);');
+  // vGW.y = height above the ground at this spot, so that hillside houses get their dirt at the foot as well
+  return surface(m, { key: facade ? 'facade' : 'grime', extra: (sh) => {
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vGW;\nvarying vec3 vGN;\n' + GRIME_FN)
-      .replace('#include <map_fragment>', '#include <map_fragment>\n' + GRIME_FRAG);
-  };
-  m.customProgramCacheKey = () => 'grime1';
-  return m;
+      .replace('#include <common>', '#include <common>\n' + GRIME_FN)
+      .replace('#include <roughnessmap_fragment>', (facade ? WINDOW_FRAG : '') + '\n#include <roughnessmap_fragment>' + (facade ? '\nroughnessFactor = mix( roughnessFactor, 0.08, kaGlass );' : '') + '\n' + GRIME_FRAG);
+    if (facade) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', GLASS_FRAG + '\n#include <opaque_fragment>');
+  } });
 }
 
 // indoor floor: 50 cm ceramic tiles with grout (uvS 2 -> 4x4 tiles per texture)
@@ -64,11 +79,12 @@ export function getMat(key) {
   switch (type) {
     case 'plaster': m = addGrime(std(TX.plaster(args[0] || '#d8c3a0', +(args[1] || 1)))); break;
     case 'concrete': m = addGrime(std(TX.concrete(args[0] || '#9a948a', +(args[1] || 2)))); break;
+    case 'paving': m = surface(std(TX.paving(args[0] || '#b5ada0', +(args[1] || 9)), { roughness: 0.94 })); break;
     case 'stone': m = addGrime(std(TX.stoneBlocks(args[0] || '#d9ccb0', +(args[1] || 3)))); break;
-    case 'asphalt': m = std(TX.asphalt(4), { roughness: 0.95 }); break;
-    case 'ground': m = std(TX.ground(args[0] || '#b59a72', +(args[1] || 5), args[2] !== '0'), { roughness: 1 }); break;
-    case 'rock': m = std(TX.rock(args[0] || '#a88d6a', 6), { roughness: 1 }); break;
-    case 'tiles': m = std(TX.roofTiles(7), { roughness: 0.8 }); break;
+    case 'asphalt': m = surface(std(TX.asphalt(4), { roughness: 0.95 })); break;
+    case 'ground': m = std(TX.ground(args[0] || '#b59a72', +(args[1] || 5), args[2] !== '0'), { roughness: 1 }); surface(m); break;
+    case 'rock': m = surface(std(TX.rock(args[0] || '#a88d6a', 6), { roughness: 1 })); break;
+    case 'tiles': m = surface(std(TX.roofTiles(7), { roughness: 0.8 })); break;
     case 'fields': m = std(TX.fields(21), { roughness: 1 }); break;
     case 'greenhouse': m = new THREE.MeshStandardMaterial({ color: 0xe8ece6, roughness: 0.35, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false }); break;
     case 'metal': m = std(TX.metal(args[0] || '#6f7270', 8, +(args[1] ?? 0.4)), { roughness: 0.55, metalness: 0.6 }); break;
@@ -76,14 +92,15 @@ export function getMat(key) {
     case 'floortile': m = new THREE.MeshStandardMaterial({ map: floorTiles(args[0] || '#c4b59b'), roughness: 0.55, metalness: 0.02 }); break;
     case 'facade': { const t = TX.facade(args[0], +args[1], args[2], args[3] === '1');
       m = new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, emissiveMap: t.emissiveMap, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0, roughness: 0.9 });
-      m.userData.facade = true; addGrime(m); break; }
-    case 'hesco': m = std(TX.hesco(), { roughness: 0.9 }); break;
+      m.userData.facade = true; addGrime(m, true); break; }
+    case 'hesco': m = surface(std(TX.hesco(), { roughness: 0.9 })); break;
     case 'frond': m = new THREE.MeshStandardMaterial({ map: TX.frond().map, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 }); break;
     case 'bark': m = std(TX.ground(args[0] || '#7a6448', 31), { roughness: 1 }); break;
     case 'cloth': m = new THREE.MeshStandardMaterial({ color: new THREE.Color(args[0]), roughness: 0.95, side: THREE.DoubleSide }); break;
     case 'color': m = new THREE.MeshStandardMaterial({ color: new THREE.Color(args[0]), roughness: +(args[1] ?? 0.8), metalness: +(args[2] ?? 0) }); break;
     case 'paint': m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: +(args[0] ?? 0.8), metalness: +(args[1] ?? 0), side: args[2] === '2' ? THREE.DoubleSide : THREE.FrontSide }); break;
-    case 'tinted': m = addGrime(std(args[0] === 'stone' ? TX.stoneBlocks('#ffffff', 63) : TX.plaster('#ffffff', 2), { vertexColors: true })); break;
+    case 'tinted': if (args[0] === 'leaves' || args[0] === 'needles') { m = leafMat(args[0]); break; }
+      m = addGrime(std(args[0] === 'stone' ? TX.stoneBlocks('#ffffff', 63) : TX.plaster('#ffffff', 2), { vertexColors: true })); break;
     case 'emissive': m = new THREE.MeshStandardMaterial({ color: new THREE.Color(args[0]), emissive: new THREE.Color(args[0]), emissiveIntensity: +(args[1] || 2), roughness: 0.5 }); break;
     case 'glass': m = new THREE.MeshStandardMaterial({ color: 0x223038, roughness: 0.1, metalness: 0.9 }); break;
     case 'dark': m = new THREE.MeshStandardMaterial({ color: 0x0b0a09, roughness: 1 }); break;
@@ -173,6 +190,12 @@ export class World {
     this.addGeo(g, matKey, opt);
     if (opt.collide !== false) return this.addBox(cx - w / 2, cy - h / 2, cz - d / 2, cx + w / 2, cy + h / 2, cz + d / 2, { mk: String(matKey).split('|')[0], ...(opt.props || {}) });
     return null;
+  }
+  // a bush, a treetop, a cypress: the solid shape becomes the dark inside, leaves grow all over it
+  foliage(geo, matKey, opt = {}, size = 0.8, kind = 'leaves') {
+    const lite = geoPreset() === 'mobile' || geoPreset() === 'low'; const hex = matKey.split('|')[1]; const cards = leafCards(geo, lite ? 1.5 : 2.1, size * (lite ? 1.25 : 1), kind === 'needles');
+    geo.computeBoundingBox(); const c = geo.boundingBox.getCenter(new THREE.Vector3()); geo.translate(-c.x, -c.y, -c.z); geo.scale(0.68, 0.76, 0.68); geo.translate(c.x, c.y, c.z);
+    this.addGeo(geo, 'color|#' + new THREE.Color(hex).multiplyScalar(0.36).getHexString() + '|0.95', opt); this.addGeo(cards, `tint|${kind}|#${new THREE.Color(hex).multiplyScalar(1.4).getHexString()}`, lite ? { ...opt, shadow: false } : opt); // on phones the solid inside throws the shadow
   }
   mesh(geo, matKey, opt = {}) { this.addGeo(geo, matKey, opt); }
 

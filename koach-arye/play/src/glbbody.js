@@ -71,7 +71,7 @@ export class GlbBody {
     this.variant = spec.seed || 0;
     this.joints = {}; this.pose = { deathDir: 1 }; this.fallT = 0; this.crouchK = 1;
     this.walkKind = this.old && this.clips.shaky ? 'shaky' : this.kid && this.clips.skip && (spec.seed % 3 === 0) ? 'skip' : 'walk';
-    this.hasRun = !!this.clips.run; this.fleeSpeed = this.hasRun ? 4.6 : 1.0; this.walkSpeed = this.old ? 0.75 : 1.25;
+    this.hasRun = !!this.clips.run; this.fleeSpeed = this.hasRun ? 4.6 : 2.1; this.walkSpeed = this.old ? 0.75 : 1.25;
     this.set('idle', 0); this.mixer.update(Math.random() * 3);   // desynchronise neighbours
   }
   action(name) {
@@ -113,7 +113,7 @@ export class GlbBody {
     this.set(want);
     this.crouchK = want === 'cower' ? 0.62 : want === 'creep' ? 0.8 : 1;
     const sp = st.speed || 0;
-    if (this.cur) { const base = want === 'walk' || want === 'shaky' || want === 'skip' ? 1.25 : want === 'run' ? 4.6 : want === 'creep' ? 1.0 : 0; if (base > 0 && sp > 0.1) this.cur.setEffectiveTimeScale(clamp(sp / base, 0.6, 1.5)); }
+    if (this.cur) { const base = want === 'walk' || want === 'shaky' || want === 'skip' ? 1.25 : want === 'run' ? 4.6 : want === 'creep' ? 1.0 : 0; if (base > 0 && sp > 0.1) this.cur.setEffectiveTimeScale(clamp(sp / base, 0.6, 1.75)); }
     // off-screen skinned characters don't need their bones evaluated
     if (this.body.visible !== false || this.curName === 'flinch') this.mixer.update(dt);
   }

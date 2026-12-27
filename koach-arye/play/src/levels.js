@@ -1,4 +1,6 @@
 // Procedural level generators: Gaza city, Samaria village, old town, mountain road, community, Judean desert wadi
+import { barrierCell, barrierTop } from './scenery.js';
+import { surface, bakeOcclusion, hillside, cliffs } from './gfxplus.js';
 import { townReady, TOWN_LOTS, TOWN_HOLES, buildTown } from './town.js';
 import { settlementReady, buildSettlement } from './settlement.js';
 import { makeEnterable, addPane, furnishRect, buildGrounds, flushPanes } from './interiors.js';
@@ -77,10 +79,10 @@ export class Level {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
     const base = this.world.constructor; void base;
     const t = matKey; const mat = new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normalMap, vertexColors: true, roughness: 1 });
-    mat.normalScale.set(1.2, 1.2);
+    mat.normalScale.set(1.2, 1.2); cliffs(mat);
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.castShadow = settings.shadows >= 3; this.extra.add(m);
     // far skirt plane to hide edges
-    const skMat = new THREE.MeshStandardMaterial({ color: this.skirtColor || 0x9c8566, roughness: 1 });
+    const skMat = hillside(new THREE.MeshStandardMaterial({ color: this.skirtColor || 0x9c8566, roughness: 1 }));
     let mn = 1e9; if (this.hgrid) for (const v of this.hgrid.g) if (v < mn) mn = v; if (mn > 1e8) mn = 0;
     const skirtRects = [[-3000, -3000, 3000, 3000]];
     for (const h of this.holes || []) { const [a, b, c, d] = skirtRects.pop(); skirtRects.push([a, b, h[0], d], [h[2], b, c, d], [h[0], b, h[2], h[1]], [h[0], h[3], h[2], d]); }
@@ -142,12 +144,12 @@ export class Level {
       const g = new THREE.IcosahedronGeometry(r.range(0.8, 1.25) * s, 1); const q = g.attributes.position;
       for (let k = 0; k < q.count; k++) { const f = 0.8 + r.next() * 0.4; q.setXYZ(k, q.getX(k) * f, q.getY(k) * f * 0.75, q.getZ(k) * f); }
       g.translate(x + r.range(-1, 1) * s, y + (1.8 + r.range(0, 0.9)) * s, z + r.range(-1, 1) * s); g.computeVertexNormals();
-      W.mesh(g, this._treeCol || (r.chance(0.5) ? 'color|#6b7650|0.95' : 'color|#7d8762|0.95'));
+      W.foliage(g, this._treeCol || (r.chance(0.5) ? 'color|#6b7650|0.95' : 'color|#7d8762|0.95'), {}, 0.95 * s);
     }
     W.addBox(x - 0.25 * s, y, z - 0.25 * s, x + 0.25 * s, y + 1.8 * s, z + 0.25 * s, { thin: true });
   }
-  shrub(x, y, z) { const r = this.rng; for (let i = 0; i < 3; i++) { const g = new THREE.IcosahedronGeometry(r.range(0.35, 0.7), 0); g.scale(1, 0.7, 1); g.translate(x + r.range(-0.5, 0.5), y + 0.3, z + r.range(-0.5, 0.5)); this.world.mesh(g, r.chance(0.5) ? 'color|#4d5e33|0.95' : 'color|#5f6b3c|0.95', { shadow: false }); } }
-  cypress(x, y, z, s = 1) { const g = new THREE.ConeGeometry(0.9 * s, 7 * s, 8); g.translate(x, y + 3.6 * s, z); this.world.mesh(g, 'color|#2f4026|0.95'); this.world.addBox(x - 0.3, y, z - 0.3, x + 0.3, y + 3, z + 0.3, { thin: true }); }
+  shrub(x, y, z) { const r = this.rng; for (let i = 0; i < 3; i++) { const g = new THREE.IcosahedronGeometry(r.range(0.35, 0.7), 0); g.scale(1, 0.7, 1); g.translate(x + r.range(-0.5, 0.5), y + 0.3, z + r.range(-0.5, 0.5)); this.world.foliage(g, r.chance(0.5) ? 'color|#4d5e33|0.95' : 'color|#5f6b3c|0.95', { shadow: false }, 0.7); } }
+  cypress(x, y, z, s = 1) { const g = new THREE.ConeGeometry(0.9 * s, 7 * s, 8); g.translate(x, y + 3.6 * s, z); this.world.foliage(g, 'color|#2f4026|0.95', {}, 1.0 * s, 'needles'); this.world.addBox(x - 0.3, y, z - 0.3, x + 0.3, y + 3, z + 0.3, { thin: true }); }
   rock(x, y, z, s) { this.world.mesh(rockGeo(x, y + s * 0.3, z, s, this.rng), 'rock|#a88d6a'); this.world.addBox(x - s * 0.8, y, z - s * 0.8, x + s * 0.8, y + s * 0.9, z + s * 0.8, { cover: true }); }
   rubble(x, y, z, size = 4, collide = true) {
     const r = this.rng; const W = this.world;
@@ -489,7 +491,7 @@ export class Level {
   earthMound(x, z, len = 6, rot = 0) { const W = this.world; const y = W.h(x, z); const g = new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(len / 2, 1.4, 1.6); g.rotateY(rot); g.translate(x, y - 0.1, z); W.mesh(g, 'ground|#8a7656|92|1'); W.addBox(x - len / 2, y, z - 1.6, x + len / 2, y + 1.3, z + 1.6, { cover: true }); }
   roadSign(x, z, lines, rot = 0) { // green inter-city road sign (Hebrew / Arabic / English)
     const W = this.world; const y = W.h(x, z);
-    for (const s of [-1, 1]) W.mesh(cylGeo(x + Math.cos(rot) * s * 1.2, y, z - Math.sin(rot) * s * 1.2, 0.05, 0.05, 3.6, 6), 'metal|#8a8d8a|0.2');
+    for (const s of [-1, 1]) W.mesh(cylGeo(x + Math.cos(rot) * s * 1.2, y, z - Math.sin(rot) * s * 1.2, 0.06, 0.06, 3.6, 6), 'color|#5f625e|0.7');
     const c = document.createElement('canvas'); c.width = 512; c.height = 256; const ctx = c.getContext('2d');
     ctx.fillStyle = '#1d6b3c'; ctx.fillRect(0, 0, 512, 256); ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.strokeRect(8, 8, 496, 240);
     ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = 'bold 56px Heebo, Arial'; ctx.direction = 'rtl'; ctx.fillText(lines[0], 256, 80); ctx.font = 'bold 46px Arial'; ctx.fillText(lines[1] || '', 256, 150); ctx.direction = 'ltr'; ctx.font = 'bold 40px Arial'; ctx.fillText(lines[2] || '', 256, 215);
@@ -500,7 +502,7 @@ export class Level {
     const g = new THREE.SphereGeometry(rad, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2); const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i); const n = fbm(X * 0.004 + seed, Z * 0.004, 4); p.setY(i, Y / rad * h * (0.75 + n * 0.6)); p.setX(i, X * (1 + n * 0.1)); }
     g.computeVertexNormals(); g.translate(x, -2, z);
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x8f8068, roughness: 1, flatShading: false })); this.extra.add(m);
+    const m = new THREE.Mesh(g, hillside(new THREE.MeshStandardMaterial({ color: 0x8f8068, roughness: 1, flatShading: false }))); this.extra.add(m);
   }
   stream(points, width = 2.2) { // shallow stream with pools (Wadi Qelt)
     const W = this.world; const pos = [], idx = [];
@@ -511,7 +513,7 @@ export class Level {
     // reeds and green shrubs along the stream
     const r = this.rng;
     for (let i = 0; i < points.length; i += 2) for (let k = 0; k < 3; k++) { const [px, pz] = points[i]; const x = px + r.sign() * r.range(1.2, 3), z = pz + r.range(-2, 2); if (this.noGrow?.(x, z)) continue; const y = W.h(x, z);
-      const b = new THREE.IcosahedronGeometry(r.range(0.5, 1.1), 1); b.scale(1, r.range(0.7, 1.6), 1); b.translate(x, y + 0.5, z); W.mesh(b, r.chance(0.5) ? 'color|#5e7a3a|0.95' : 'color|#728c45|0.95'); }
+      const b = new THREE.IcosahedronGeometry(r.range(0.5, 1.1), 1); b.scale(1, r.range(0.7, 1.6), 1); b.translate(x, y + 0.5, z); W.foliage(b, r.chance(0.5) ? 'color|#5a6f38|0.95' : 'color|#687d42|0.95', {}, 0.85); }
   }
   aqueduct(points) { // ancient stone water channel along the cliff
     const W = this.world;
@@ -546,8 +548,8 @@ export class Level {
   hesco(x, z, n = 4, rot = 0) { // wire-mesh sand barriers
     const W = this.world; const dx = Math.cos(rot), dz = -Math.sin(rot);
     for (let i = 0; i < n; i++) { const cx = x + dx * (i - (n - 1) / 2) * 1.12, cz = z + dz * (i - (n - 1) / 2) * 1.12; const y = W.h(cx, cz);
-      const g = new THREE.BoxGeometry(1.08, 1.25, 1.08); g.rotateY(rot); g.translate(cx, y + 0.625, cz); W.mesh(g, 'hesco', {});
-      const t = new THREE.BoxGeometry(0.98, 0.06, 0.98); t.rotateY(rot); t.translate(cx, y + 1.22, cz); W.mesh(t, 'ground|#a18a62|7|1', { shadow: false }); }
+      const sd = Math.round(cx * 13 + cz * 7) + i; const g = barrierCell(Math.abs(sd)); g.rotateY(rot); g.translate(cx, y + 0.625, cz); W.mesh(g, 'hesco', {});
+      const t = barrierTop(Math.abs(sd)); t.rotateY(rot); t.translate(cx, y + 1.25, cz); W.mesh(t, 'ground|#a18a62|7|1', { shadow: false }); }
     const hx = Math.abs(dx) * n * 0.56 + Math.abs(dz) * 0.56, hz = Math.abs(dz) * n * 0.56 + Math.abs(dx) * 0.56; W.addBox(x - hx, W.h(x, z), z - hz, x + hx, W.h(x, z) + 1.25, z + hz, { cover: true });
   }
   palm(x, z, s = 1) { // date palm
@@ -628,6 +630,7 @@ export class Level {
     // AI and civilians stay out of the rooms (doorways are narrower than the nav grid)
     for (const q of (this.interiors || []).filter(q => !q.walk)) { const W = this.world, B = W.bounds; for (let x = q.x0; x <= q.x1 + 0.5; x += 0.5) for (let z = q.z0; z <= q.z1 + 0.5; z += 0.5) { const k = W.navIdx(Math.min(x, q.x1), Math.min(z, q.z1)); if (k >= 0) W.nav[k] = 1; } }
     this.towers?.finish();
+    try { bakeOcclusion(this.world); } catch (e) { console.warn('[occlusion]', e); }
     if (window.__debug) console.log('[load] merge', Math.round(t2 - t), 'nav', Math.round(performance.now() - t2), 'boxes', this.world.boxes.length);
   }
 }
@@ -727,7 +730,7 @@ export function buildGaza(scene, seed = 101, mission = null) {
     if (x0 > -110 && x1 < -58 && z0 > 20) { L.campBlock(x0, z0, x1, z1, campSpots); continue; } // refugee camp
     // sidewalk
     { const X0 = x0 - 1.3, X1 = x1 + 1.3, Z0 = z0 - 1.3, Z1 = z1 + 1.3; const hole = town ? TOWN_HOLES.find(h => h[0] > X0 && h[2] < X1 && h[1] > Z0 && h[3] < Z1) : null;
-      const slab = (a, b, c, d) => W.box((a + c) / 2, 0.08, (b + d) / 2, c - a, 0.16, d - b, 'concrete|#b5ada0|9', { uv: 2, collide: true, props: { floor: true } });
+      const slab = (a, b, c, d) => W.box((a + c) / 2, 0.08, (b + d) / 2, c - a, 0.16, d - b, 'paving|#b5ada0|9', { uv: 2.4, collide: true, props: { floor: true } });
       if (!hole) slab(X0, Z0, X1, Z1); else { slab(X0, Z0, hole[0], Z1); slab(hole[2], Z0, X1, Z1); slab(hole[0], Z0, hole[2], hole[1]); slab(hole[0], hole[3], hole[2], Z1); } }
     const nx = Math.max(1, Math.round((x1 - x0) / 16)), nz = Math.max(1, Math.round((z1 - z0) / 16));
     const lw = (x1 - x0) / nx, ld = (z1 - z0) / nz;

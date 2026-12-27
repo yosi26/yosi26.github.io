@@ -1,5 +1,6 @@
 // Renderer, lighting, sky and post-processing pipeline (scales up to native 4K)
 import * as THREE from 'three';
+import { FX as SHARED, setDetail, clock } from './gfxplus.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -20,7 +21,7 @@ const GradeShader = {
     lift: { value: new THREE.Vector3(0, 0, 0) }, gain: { value: new THREE.Vector3(1, 1, 1) }, gammaV: { value: new THREE.Vector3(1, 1, 1) },
     brightness: { value: 1 }, suppress: { value: 0 }, blind: { value: 0 }, shock: { value: 0 }, edgeBlur: { value: 0 },
     sunUV: { value: new THREE.Vector2(0.5, 0.5) }, rays: { value: 0 }, rayN: { value: 12 },
-    sharp: { value: 0.4 }, split: { value: 1 }, fillLift: { value: 0.03 }, mblur: { value: new THREE.Vector2(0, 0) },
+    sharp: { value: 0.4 }, split: { value: 1 }, fillLift: { value: 0.045 }, mblur: { value: new THREE.Vector2(0, 0) },
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} `,
   fragmentShader: `
@@ -49,7 +50,9 @@ const GradeShader = {
       if (sharp > 0.001 && nvg < 0.5) {
         vec2 px = 1.0 / resolution;
         vec3 nb = texture2D(tDiffuse, uv + vec2(0.0, -px.y)).rgb + texture2D(tDiffuse, uv + vec2(0.0, px.y)).rgb + texture2D(tDiffuse, uv + vec2(-px.x, 0.0)).rgb + texture2D(tDiffuse, uv + vec2(px.x, 0.0)).rgb;
-        col += clamp((col - nb * 0.25) * sharp, -0.07, 0.07);
+        // contrast-adaptive: strong on soft texture, held back on edges that are already hard, so that nothing gets a halo
+        float lc = dot(col, vec3(0.299, 0.587, 0.114)), ln = dot(nb, vec3(0.299, 0.587, 0.114)) * 0.25; float hard = abs(lc - ln);
+        col = max(col + (col - nb * 0.25) * sharp * (1.0 - smoothstep(0.04, 0.22, hard) * 0.8), 0.0);
       }
       col *= brightness;
       // grade
@@ -65,7 +68,7 @@ const GradeShader = {
       if (nvg > 0.5) {
         float L = dot(col, vec3(0.3,0.59,0.11)); L = pow(L, 0.8) * 1.4;
         float n = hash(uv*resolution + time*60.0);
-        L += (n - 0.5) * 0.18;
+        L += (n - 0.5) * 0.10;
         float scan = 0.94 + 0.06*sin(uv.y*resolution.y*1.4);
         col = vec3(0.18, 1.0, 0.35) * L * scan + vec3(0.0,0.03,0.0);
         float tube = smoothstep(0.55, 0.38, length(c*vec2(resolution.x/resolution.y*0.62, 1.0)));
@@ -86,6 +89,9 @@ const GradeShader = {
     }`,
 };
 
+// the disc and the glow around a low sun used to burn out half of the picture: bright sky is compressed, the rest stays as it was
+function softSky(sky) { const m = sky.material; m.fragmentShader = m.fragmentShader.replace('gl_FragColor = vec4( retColor, 1.0 );', 'vec3 kc = max( retColor, 0.0 ); float kl = max( kc.r, max( kc.g, kc.b ) ); float kt = kl < 0.6 ? kl : 0.6 + ( kl - 0.6 ) / ( 1.0 + ( kl - 0.6 ) * 1.7 ); kc *= kt / max( kl, 0.001 ); gl_FragColor = vec4( kc, 1.0 );'); return sky; }
+
 export class GFX {
   constructor(canvas) {
     this.canvas = canvas;
@@ -101,7 +107,7 @@ export class GFX {
     // lights
     this.hemi = new THREE.HemisphereLight(0xcfe3ff, 0x7a6448, 0.7); this.scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0xffe2b8, 3.0);
-    this.sun.castShadow = true; this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.03;
+    this.sun.castShadow = true; this.sun.shadow.bias = -0.00022; this.sun.shadow.normalBias = 0.035;
     const sc = this.sun.shadow.camera; sc.near = 1; sc.far = 300; sc.left = -55; sc.right = 55; sc.top = 55; sc.bottom = -55;
     this.scene.add(this.sun); this.scene.add(this.sun.target);
     this.sunDir = new THREE.Vector3(0.5, 0.6, 0.3).normalize();
@@ -109,7 +115,7 @@ export class GFX {
     this.fill = new THREE.DirectionalLight(0xaac4ff, 0); this.scene.add(this.fill);
 
     // sky
-    this.sky = new Sky(); this.sky.scale.setScalar(4000); this.scene.add(this.sky);
+    this.sky = softSky(new Sky()); this.sky.scale.setScalar(4000); this.scene.add(this.sky);
     this.clouds = this.makeClouds(); this.scene.add(this.clouds);
     this.stars = this.makeStars(); this.stars.visible = false; this.scene.add(this.stars);
     this.scene.fog = new THREE.FogExp2(0xcbb79a, 0.006);
@@ -122,8 +128,9 @@ export class GFX {
     const bloomRes = settings.preset === 'ultra' ? 1024 : settings.preset === 'high' ? 768 : 512;
     this.bloom = new UnrealBloomPass(new THREE.Vector2(bloomRes, bloomRes), 0.35, 0.5, 0.88); this.composer.addPass(this.bloom);
     this.output = new OutputPass(); this.composer.addPass(this.output);
-    this.grade = new ShaderPass(GradeShader); this.composer.addPass(this.grade);
+    // edges are smoothed first and the picture is sharpened after that (the other way round the smoothing blurs the sharpening away)
     this.smaa = null; this.fxaa = new ShaderPass(FXAAShader); this.composer.addPass(this.fxaa);
+    this.grade = new ShaderPass(GradeShader); this.composer.addPass(this.grade);
     this.fx = { damage: 0, flash: 0, blind: 0, suppress: 0, shock: 0, edge: 0, nvg: false };
     this.baseBloom = 0.35;
     // sun flare: a single soft additive sprite placed far along the sun direction — depth-tested, so buildings/terrain naturally occlude it
@@ -141,19 +148,31 @@ export class GFX {
       vertexShader: `varying vec3 vWP; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vWP = wp.xyz; gl_Position = (projectionMatrix * viewMatrix * wp).xyww; }`,
       fragmentShader: `
         uniform float time, cover, oct, lightOn, opacity; uniform vec3 sunDir, sunCol, shade; varying vec3 vWP;
-        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float h(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
         float nz(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
-        float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { if (float(i) >= oct) break; s += a * nz(p); p = p * 2.03 + vec2(17.3, 9.1); a *= 0.5; } return s; }
+        float fbm(vec2 p, float n){ float a = 0.5, s = 0.0; mat2 r = mat2(1.62, 1.22, -1.22, 1.62); for (int i = 0; i < 6; i++) { if (float(i) >= n) break; s += a * nz(p); p = r * p + vec2(17.3, 9.1); a *= 0.5; } return s; }
+        // billowing heaps: large soft masses with crisp cauliflower edges
+        float dens(vec2 p, float n){ vec2 w = vec2(nz(p * 0.8 + 3.1), nz(p * 0.8 + 11.7)) - 0.5; return fbm(p + w * 0.9, n); }
         void main(){
           vec3 d = normalize(vWP - cameraPosition);
           if (d.y < 0.012) discard;
-          vec2 p = (cameraPosition.xz + d.xz / (d.y + 0.07) * 900.0) * 0.0032 + vec2(time * 0.012, time * 0.004);
-          float dn = fbm(p);
-          float e0 = 0.62 - cover * 0.5; float c = smoothstep(e0, e0 + 0.17, dn);
-          float lit = 0.6 + (dn - 0.55) * 1.5;
-          if (lightOn > 0.5) { float dl = fbm(p + sunDir.xz * 0.12); lit = clamp(0.5 + (dn - dl) * 4.0, 0.0, 1.0); }
-          vec3 col = mix(shade, sunCol, lit);
-          float a = c * smoothstep(0.012, 0.2, d.y) * opacity;
+          vec2 q = cameraPosition.xz * 0.0011 + d.xz / (d.y + 0.09) * 1.0;
+          vec2 p = q * 1.25 + vec2(time * 0.005, time * 0.0018); float sd = max(dot(d, sunDir), 0.0);
+          float e0 = 0.66 - cover * 0.46;
+          float dn = dens(p, oct); float c = smoothstep(e0, e0 + 0.14, dn);
+          vec3 col = vec3(0.0); float a = 0.0;
+          if (c > 0.003) {
+            float thick = smoothstep(e0, e0 + 0.34, dn), lit;
+            if (lightOn > 0.5) { // light travels through the heap toward the sun: bright rims, grey bellies
+              vec2 st = normalize(sunDir.xz + 1e-4) * (0.05 + 0.07 * (1.0 - sunDir.y)); float od = 0.0; for (int i = 1; i <= 3; i++) od += max(dens(p + st * float(i), 4.0) - e0, 0.0); lit = exp(-od * 4.2) * (0.55 + 0.45 * exp(-thick * 1.2)) + 0.12;
+            } else lit = clamp(1.05 - thick * 0.75, 0.25, 1.0);
+            float rim = pow(sd, 10.0) * (1.0 - thick) * 1.6;
+            col = mix(shade, sunCol * 1.12, clamp(lit, 0.0, 1.0)) + sunCol * rim; a = c * mix(0.7, 1.0, thick);
+          }
+          // thin high veil
+          float ci = fbm(q * vec2(0.55, 2.3) + vec2(time * 0.002, 4.0), min(oct, 4.0)); ci = smoothstep(0.5, 0.95, ci) * 0.42 * smoothstep(0.05, 0.35, d.y);
+          vec3 cc = sunCol * (1.0 + pow(sd, 8.0) * 0.8); col = mix(cc, col, a / max(a + ci * (1.0 - a), 0.001)); a = a + ci * (1.0 - a);
+          a *= smoothstep(0.012, 0.22, d.y) * opacity;
           if (a < 0.004) discard;
           gl_FragColor = vec4(col, a);
         }`,
@@ -187,9 +206,9 @@ export class GFX {
     const r = this.renderer;
     const sh = settings.shadows | 0;
     r.shadowMap.enabled = sh > 0; this.sun.castShadow = sh > 0;
-    const size = [0, 1024, 2048, 4096, 4096][sh] || 1024;
+    const size = [0, 1536, 2048, 4096, 4096][sh] || 1024;
     if (this.sun.shadow.mapSize.x !== size && size) { this.sun.shadow.mapSize.set(size, size); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
-    const ext = [40, 40, 55, 70, 85][sh]; const sc = this.sun.shadow.camera; sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.updateProjectionMatrix();
+    const ext = [34, 34, 48, 62, 78][sh]; const sc = this.sun.shadow.camera; sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.updateProjectionMatrix(); this.sun.shadow.radius = 1 / (2 * ext);
     r.shadowMap.type = sh >= 3 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     this.bloom.enabled = !!settings.bloom;
     this.baseBloom = { mobile: 0.3, low: 0.3, medium: 0.4, high: 0.6, ultra: 0.7 }[settings.preset] ?? 0.4;
@@ -199,20 +218,24 @@ export class GFX {
       const [w, h] = this.internalSize;
       this.gtao = new GTAOPass(this.scene, this.camera, w, h);
       this.gtao.blendIntensity = 0.85;
+      // contact shade comes from solid things only: glows, smoke, glass, leaves and the sky used to leave grey squares in the air
+      this.gtao.overrideVisibility = function () { const cache = this._visibilityCache; this.scene.traverse((o) => { cache.set(o, o.visible); const m = Array.isArray(o.material) ? o.material[0] : o.material; if (o.isPoints || o.isLine || o.isSprite || (m && (m.transparent || m.alphaTest > 0 || m.isShaderMaterial))) o.visible = false; }); };
       this.gtao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1.5, scale: 1, samples: 12 });
       this.gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
       this.composer.insertPass(this.gtao, 1);
     }
     if (this.gtao) this.gtao.enabled = !!settings.ao;
     // AA
-    if (settings.aa === 'smaa' && !this.smaa) { const [w, h] = this.internalSize; this.smaa = new SMAAPass(w, h); this.composer.addPass(this.smaa); }
+    if (settings.aa === 'smaa' && !this.smaa) { const [w, h] = this.internalSize; this.smaa = new SMAAPass(w, h); this.composer.insertPass(this.smaa, this.composer.passes.indexOf(this.grade)); }
     if (this.smaa) this.smaa.enabled = settings.aa === 'smaa';
     this.fxaa.enabled = settings.aa === 'fxaa';
-    this.grade.uniforms.vignette.value = settings.vignette ? 0.38 : 0;
-    this.grade.uniforms.grain.value = settings.grain ? 0.045 : 0;
-    this.grade.uniforms.chroma.value = settings.chromatic ? 0.0018 : 0;
+    this.grade.uniforms.vignette.value = settings.vignette ? 0.24 : 0;
+    this.grade.uniforms.grain.value = settings.grain ? 0.03 : 0;
+    this.grade.uniforms.chroma.value = settings.chromatic ? 0.0005 : 0;
     this.grade.uniforms.brightness.value = settings.brightness || 1;
-    this.grade.uniforms.sharp.value = { mobile: 0.55, low: 0.5, medium: 0.4, high: 0.32, ultra: 0.25 }[settings.preset] ?? 0.35;
+    this.grade.uniforms.sharp.value = { mobile: 0.85, low: 0.8, medium: 0.65, high: 0.55, ultra: 0.45 }[settings.preset] ?? 0.6;
+    setDetail(settings.preset === 'mobile' ? 0.85 : 1);
+    this._half = (settings.shadows | 0) <= 1;
     this.camera.far = Math.max(250, settings.drawDistance * 2.2);
     this.resize();
   }
@@ -240,7 +263,7 @@ export class GFX {
     this.fill.color.set(env.hemiSky).lerp(new THREE.Color(0.6, 0.72, 1), 0.5); this.fill.intensity = env.night ? 0.04 : Math.min(0.6, 0.14 * (env.sunI || 3));
     this.fill.position.set(-this.sunDir.x * 60, 28, -this.sunDir.z * 60);
     { const cu = this.clouds.material.uniforms; cu.cover.value = env.cover ?? 0.4; cu.sunCol.value.set(env.sunColor).multiplyScalar(1.05).lerp(new THREE.Color(1, 1, 1), 0.45); cu.shade.value.set(env.hemiSky).multiplyScalar(0.62); cu.sunDir.value.copy(this.sunDir);
-      const lite = settings.preset === 'mobile' || settings.preset === 'low'; cu.oct.value = lite ? 3 : 4; cu.lightOn.value = lite ? 0 : 1; this.clouds.visible = !env.night && (env.cover ?? 0.4) > 0.02; }
+      const lite = settings.preset === 'mobile' || settings.preset === 'low'; cu.oct.value = lite ? 4 : settings.preset === 'medium' ? 5 : 6; cu.lightOn.value = lite ? 0 : 1; this.clouds.visible = !env.night && (env.cover ?? 0.4) > 0.02; }
     this.renderer.toneMappingExposure = env.exposure;
     const u = this.sky.material.uniforms;
     u.turbidity.value = env.turbidity ?? 8; u.rayleigh.value = env.rayleigh ?? 1.5; u.mieCoefficient.value = env.mie ?? 0.008; u.mieDirectionalG.value = 0.85;
@@ -251,26 +274,38 @@ export class GFX {
     U.sat.value = g.sat ?? 1; U.contrast.value = g.contrast ?? 1.06;
     U.lift.value.set(...(g.lift || [0, 0, 0])); U.gain.value.set(...(g.gain || [1, 1, 1])); U.gammaV.value.set(...(g.gamma || [1, 1, 1]));
     // environment map from sky for PBR reflections
-    if (settings.preset === 'mobile' || settings.preset === 'low') { this.scene.environment = null; return; }
+    const lite = settings.preset === 'mobile' || settings.preset === 'low';
     try {
       const envScene = new THREE.Scene();
-      if (!env.night) { const s2 = new Sky(); s2.scale.setScalar(1000); Object.assign(s2.material.uniforms.turbidity, { value: u.turbidity.value });
+      if (!env.night) { const s2 = softSky(new Sky()); s2.scale.setScalar(1000); Object.assign(s2.material.uniforms.turbidity, { value: u.turbidity.value });
         s2.material.uniforms.rayleigh.value = u.rayleigh.value; s2.material.uniforms.mieCoefficient.value = u.mieCoefficient.value; s2.material.uniforms.sunPosition.value.copy(u.sunPosition.value); envScene.add(s2); }
       else envScene.background = new THREE.Color(0x0b1220);
+      const gd = new THREE.Mesh(new THREE.CircleGeometry(900, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(env.hemiGround).multiplyScalar(env.night ? 0.25 : 0.8 + 0.25 * Math.min(3, env.sunI || 3)), side: THREE.DoubleSide, fog: false })); gd.position.y = -14; envScene.add(gd);
       if (this.envRT) this.envRT.dispose();
       this.envRT = this.pmrem.fromScene(envScene, 0.04);
-      this.scene.environment = this.envRT.texture;
+      this.scene.environment = lite ? null : this.envRT.texture; this.shiny = lite ? this.envRT.texture : null;
       this.scene.environmentIntensity = env.envI ?? (env.night ? 0.25 : 0.55);
     } catch (e) { console.warn('env map failed', e); }
   }
 
   followShadow(pos) {
+    // the shadow map covers what is in front of the camera, not as much ground behind it: sharper shadows from the same map
+    if (this.env) { const f = this._sf || (this._sf = new THREE.Vector3()); this.camera.getWorldDirection(f); f.y = 0; const L = f.length(); if (L > 0.05) { const e = this.sun.shadow.camera.right * 0.52 / L; pos = (this._sp || (this._sp = new THREE.Vector3())).set(pos.x + f.x * e, pos.y, pos.z + f.z * e); } }
+    // phones redraw the shadow map every second frame: half the work, and nobody can tell
+    if (this._half) { this._hn = (this._hn || 0) + 1; this.renderer.shadowMap.autoUpdate = false; if (this._hn % 2 && !this._jump(pos)) return; this.renderer.shadowMap.needsUpdate = true; } else this.renderer.shadowMap.autoUpdate = true;
     const d = 120; const s = this.sun;
     // snap to texel grid to reduce shimmering
     const ext = s.shadow.camera.right * 2; const texel = ext / (s.shadow.mapSize.x || 1024);
     const x = Math.round(pos.x / texel) * texel, z = Math.round(pos.z / texel) * texel;
     s.target.position.set(x, 0, z); s.position.set(x + this.sunDir.x * d, this.sunDir.y * d, z + this.sunDir.z * d);
   }
+
+  // phones: reflections only on what is really shiny (cars, metal, water, glass); matt walls and ground do without
+  reflect(root) {
+    if (!this.shiny) return; const seen = new Set();
+    root.traverse(o => { for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) { if (seen.has(m) || !m.isMeshStandardMaterial) continue; seen.add(m); const glossy = (m.metalness > 0.35 && !m.metalnessMap) || (m.roughness < 0.45 && !m.roughnessMap) || (m.metalnessMap && /vehicles/.test(m.userData.src || '')); if (!glossy) continue; if (m.envMap !== this.shiny) { m.envMap = this.shiny; m.envMapIntensity = 0.6; m.needsUpdate = true; } } });
+  }
+  _jump(p) { const q = this.sun.target.position; return Math.hypot(p.x - q.x, p.z - q.z) > 6; }
 
   setViewModel(vm) {
     if (this.vmPass) { this.composer.removePass(this.vmPass); this.vmPass = null; }
@@ -306,7 +341,7 @@ export class GFX {
     if (this.env && !this.env.night && !this.fx.nvg) {
       this.camera.getWorldDirection(this._fwd);
       const dot = Math.max(0, this._fwd.dot(this.sunDir));
-      const op = Math.pow(dot, 4) * 0.75 * Math.min(1, this.env.sunI / 3);
+      const op = Math.pow(dot, 6) * 0.26 * Math.min(1, this.env.sunI / 3);
       if (op > 0.01) { this.sunFlare.position.copy(this.camera.position).addScaledVector(this.sunDir, 220); this.sunFlare.material.opacity = op; this.sunFlare.visible = true; }
       else this.sunFlare.visible = false;
     } else this.sunFlare.visible = false;
@@ -314,21 +349,26 @@ export class GFX {
     let rays = 0;
     if (this.env && !this.env.night && !this.fx.nvg) {
       this.camera.getWorldDirection(this._fwd); const dt2 = this._fwd.dot(this.sunDir);
-      if (dt2 > 0.5) { this._sv = this._sv || new THREE.Vector3(); this._sv.copy(this.camera.position).addScaledVector(this.sunDir, 1000).project(this.camera); U.sunUV.value.set(this._sv.x * 0.5 + 0.5, this._sv.y * 0.5 + 0.5); const k = Math.min(1, (dt2 - 0.5) / 0.45); rays = k * k * (3 - 2 * k) * 0.42 * Math.min(1, (this.env.sunI || 3) / 3); }
+      if (dt2 > 0.5) { this._sv = this._sv || new THREE.Vector3(); this._sv.copy(this.camera.position).addScaledVector(this.sunDir, 1000).project(this.camera); U.sunUV.value.set(this._sv.x * 0.5 + 0.5, this._sv.y * 0.5 + 0.5); const k = Math.min(1, (dt2 - 0.5) / 0.45); rays = k * k * (3 - 2 * k) * 0.17 * Math.min(1, (this.env.sunI || 3) / 3); }
     }
+    // looking at a low sun: the glow is held back, so that people standing in front of it can still be seen
+    if (!this.fx.nvg && this.env) { const f = this.env.night ? 0 : Math.max(0, this._fwd.dot(this.sunDir)); this.bloom.strength = (this.env.bloom ?? this.baseBloom) * (1 - 0.72 * f * f * f); }
     U.rays.value = rays; U.rayN.value = settings.preset === 'mobile' || settings.preset === 'low' ? 6 : 12;
     // clouds drift; distance fog warms toward the sun and cools away from it (aerial perspective)
-    this.clouds.material.uniforms.time.value = this.time;
+    this.clouds.material.uniforms.time.value = this.time; clock.value = this.time;
     if (this.env && !this.env.night && this.fogBase) {
       this.camera.getWorldDirection(this._fwd); const d = Math.max(0, this._fwd.dot(this.sunDir)); const k = Math.pow(d, 3) * 0.5 * Math.min(1, (this.env.sunI || 3) / 3);
-      this.scene.fog.color.copy(this.fogBase).lerp(this.fogCool, 0.16 * (1 - d)).lerp(this.fogSun, k);
+      this.scene.fog.color.copy(this.fogBase).lerp(this.fogCool, 0.16 * (1 - d)); void k;
     }
+    // haze that glows around the sun, worked out for every pixel (gfxplus.js)
+    { const s = SHARED.sun, g = SHARED.glow, on = this.env && !this.env.night && this.fogSun; s.x = this.sunDir.x; s.y = this.sunDir.y; s.z = this.sunDir.z; const k = on ? 0.3 * Math.min(1, (this.env.sunI || 3) / 3) * (this.sunDir.y < 0.3 ? 1.25 : 0.7) : 0; g.x = k * (on ? this.fogSun.r : 0); g.y = k * (on ? this.fogSun.g : 0); g.z = k * (on ? this.fogSun.b : 0); }
     // dynamic resolution: on weak phones step the internal resolution down (and slowly back up) to hold a playable frame rate
     if (dt > 0 && dt < 0.1 && !(typeof window !== 'undefined' && window.__noDyn)) {
       this._fa = this._fa ? this._fa * 0.96 + dt * 0.04 : dt; this._dynT = (this._dynT ?? -4) + dt;
       if (this._dynT > 2.5) {
         this._dynT = 0; const cur = this.dynScale || 1; let ns = cur;
-        if (this._fa > 1 / 30 && cur > 0.65) ns = Math.max(0.65, cur - 0.1); else if (this._fa < 1 / 50 && cur < 1) ns = Math.min(1, cur + 0.05);
+        // strong phones climb to full sharpness by themselves: go up a step, and if the frame rate suffers go back and stay there
+        const top = settings.preset === 'mobile' ? this._dynTop ?? 1.25 : 1; if (this._fa > 1 / 30 && cur > 0.65) { ns = Math.max(0.65, cur - 0.1); this._dynTop = Math.min(top, Math.max(1, ns)); } else if (cur > 1 && this._fa > 1 / 50) { ns = Math.max(1, cur - 0.05); this._dynTop = ns; } else if (this._fa < (cur < 1 ? 1 / 50 : 1 / 57) && cur < top) ns = Math.min(top, cur + 0.05);
         if (ns !== cur) { this.dynScale = ns; this.resize(); }
       }
     }

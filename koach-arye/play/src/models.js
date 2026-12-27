@@ -3,6 +3,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { getMaxAnisotropy } from './textures.js';
 import { settings } from './settings.js';
+import { surface } from './gfxplus.js';
+
+// scenery gets the fine surface detail; people, animals, weapons, vehicles and glass keep their own look
+const SCENERY = /^(arab-town|israeli-locality)\//;
 
 // shrink a loaded texture to at most `max` px (keeps its settings; frees the big decoded image)
 function capTexture(t, max) {
@@ -25,7 +29,7 @@ export function loadModel(name) {
     // phones: cap texture resolution (GPU memory) - characters 512, scenery 1024; desktop keeps the originals
     const cap = settings.preset === 'mobile' ? (name.startsWith('characters/') || name.includes('animal-') ? 512 : 1024) : settings.preset === 'low' ? 1024 : 0;
     const done = new Set();
-    g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; const m = o.material; if (m) { m.envMapIntensity = 0.9; if (m.map) m.map.anisotropy = aniso; if (cap) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) { const t = m[k]; if (t && !done.has(t)) { done.add(t); capTexture(t, cap); } } } } });
+    g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; const m = o.material; if (m) { m.envMapIntensity = 0.9; if (SCENERY.test(name) && m.isMeshStandardMaterial && !m.transparent && !/glass|animal/.test(m.name + name) && !m.userData.surface) surface(m); if (m.map) m.map.anisotropy = aniso; if (cap) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) { const t = m[k]; if (t && !done.has(t)) { done.add(t); capTexture(t, cap); } } } } });
     MODELS[name] = g; return g;
   }).catch(e => { console.warn('[models] missing', name, e?.message); MODELS[name] = null; return null; });
   return pending[name];
