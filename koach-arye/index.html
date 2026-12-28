@@ -82,9 +82,10 @@ footer p+p{margin-top:8px}
     <div>
       <h3>מחשב Windows</h3>
       <p>גרסה 1.30.0, החדשה, כמו בדפדפן. Windows 10 או 11, 64 ביט. 168 מגה.</p>
-      <button class="b" id="win">הורדה למחשב</button>
+      <a class="b" id="win" href="https://github.com/yosi26/yosi26.github.io/releases/download/koach-arye-windows-1.30.0/KoachArye-Windows-1.30.0.zip">הורדה למחשב</a>
       <progress id="bar" max="100" value="0" hidden></progress>
       <p class="st" id="st" role="status"></p>
+      <p class="st" style="margin-top:10px">קובץ אחד שלם. אם ההורדה לא מתחילה, אפשר <a href="#" id="win2">להוריד בשני חלקים</a> דרך הדפדפן.</p>
       <ol>
         <li>לחיצה ימנית על הקובץ שירד, ואז "חלץ הכל".</li>
         <li>פותחים את התיקייה ומפעילים את KoachArye.exe.</li>
@@ -120,10 +121,11 @@ footer p+p{margin-top:8px}
 </div></footer>
 <script>
 {
-// GitHub limits one file to 100 MB, so the Windows zip is stored in two parts and joined here.
+// Primary download is a single GitHub Release asset. This is the fallback: GitHub limits one file to 100 MB,
+// so the Windows zip is also stored in two parts and joined here if the direct link fails.
 const NAME='KoachArye-Windows-1.30.0.zip',TOTAL=168428379,PARTS=['2-0','2-1'];
-const b=document.getElementById('win'),bar=document.getElementById('bar'),st=document.getElementById('st');
-b.onclick=async()=>{
+const b=document.getElementById('win2'),bar=document.getElementById('bar'),st=document.getElementById('st');
+b.onclick=async(e)=>{e.preventDefault();
   b.disabled=true;bar.hidden=false;bar.value=0;st.textContent='מוריד… להשאיר את הדף פתוח.';
   try{
     const chunks=[];let got=0;
