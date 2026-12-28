@@ -32,8 +32,8 @@ export class UI {
     this.initNet();
     const bd = $('#bDiff'); for (const [k, v] of Object.entries(DIFFICULTY)) bd.add(new Option(v.label, k)); bd.onchange = () => { settings.difficulty = bd.value; saveSettings(); };
     this.renderMissions(); this.renderLoadout(); this.renderSettings(); this.changedAt = -1e9; this.fit(); window.addEventListener('resize', () => this.fit());
-    // hero portrait (optional user photo: assets/hero.jpg)
-    $('#portrait').style.backgroundImage = 'url(assets/hero.jpg)';
+    // the team emblem; the owner's portrait (assets/hero.jpg) is only on the About screen
+    $('#portrait').style.backgroundImage = 'url(assets/emblem.svg)';
     if (window.__early) setTimeout(() => $('#warnOk').click(), 0);   // pressed while the game was still loading
   }
   playIntro() {
