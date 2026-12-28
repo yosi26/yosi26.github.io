@@ -18,6 +18,7 @@ import './missions2.js';
 import { snapshot, writeSave, readSave, clearSave } from './save.js';
 import { Session } from './mp.js';
 import { installTaps } from './taps.js';
+import { countEntry } from './entry.js';
 
 class App {
   constructor() {
@@ -180,4 +181,4 @@ class App {
     } else if (this.game && this.shots > 0) { this.shots--; this.gfx.render(0); }
   }
 }
-window.addEventListener('DOMContentLoaded', () => { try { window.app = new App(); } catch (e) { console.error(e); document.body.insertAdjacentHTML('beforeend', `<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;background:#000;font:20px Heebo;z-index:99">שגיאה: ${e.message}</div>`); } });
+window.addEventListener('DOMContentLoaded', () => { try { window.app = new App(); setTimeout(countEntry, 1500); } catch (e) { console.error(e); document.body.insertAdjacentHTML('beforeend', `<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;background:#000;font:20px Heebo;z-index:99">שגיאה: ${e.message}</div>`); } });
