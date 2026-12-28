@@ -242,7 +242,7 @@ body.touch #nvgTag{top:250px}
 .net .pl{padding:6px 10px;border:1px solid var(--line);border-radius:8px;margin-top:6px}.net .pl.blue{border-color:#4aa8ff;color:#bfe0ff}.net .pl.red{border-color:var(--red);color:#ffc2bc}
 .net .chips .chip{font-family:inherit;color:var(--txt)}.net .chips .chip.on{color:var(--sand2)}.net .chips .chip:disabled{cursor:default}.net .chips .chip:disabled:not(.on){opacity:.4}
 @media (max-width:640px){.net.room{grid-template-columns:1fr}}
-@media (max-height:640px){#s-net{padding:8px 14px}#s-net header{margin-bottom:8px}#s-net header h1{font-size:24px}.net{gap:8px}.net .card{padding:8px 12px;gap:6px}.net .code b{font-size:30px}.net .btn{padding:7px 12px;font-size:15px}.net input{font-size:16px;padding:5px 10px}.net .small{font-size:12px}.net .pl{padding:3px 10px;margin-top:4px}.net .chips .chip{padding:5px 12px}}
+@media (max-height:640px){#s-net{padding:8px 14px}#s-net header{margin:0 -14px 8px;padding-left:14px;padding-right:14px}#s-net header h1{font-size:24px}.net{gap:8px}.net .card{padding:8px 12px;gap:6px}.net .code b{font-size:30px}.net .btn{padding:7px 12px;font-size:15px}.net input{font-size:16px;padding:5px 10px}.net .small{font-size:12px}.net .pl{padding:3px 10px;margin-top:4px}.net .chips .chip{padding:5px 12px}}
 /* in a network match */
 #netScore{position:absolute;top:56px;left:50%;transform:translateX(-50%);display:flex;gap:12px;white-space:nowrap;font-weight:700;font-size:13px;text-shadow:0 1px 3px #000}
 #netScore span{background:rgba(0,0,0,.45);border-radius:6px;padding:2px 9px}#netScore .blue{color:#8fd0ff}#netScore .red{color:#ff9b92}#netScore em{font-style:normal;color:var(--mut);padding:2px 0}
